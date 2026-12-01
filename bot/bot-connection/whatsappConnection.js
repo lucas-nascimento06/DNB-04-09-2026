@@ -1,5 +1,11 @@
-// bot/connection/whatsappConnection.js
-import { makeWASocket, useMultiFileAuthState, fetchLatestBaileysVersion, DisconnectReason } from '@whiskeysockets/baileys';
+// bot/bot-connection/whatsappConnection.js
+import {
+    makeWASocket,
+    useMultiFileAuthState,
+    fetchLatestWaWebVersion,
+    Browsers,
+    DisconnectReason
+} from '@whiskeysockets/baileys';
 import qrcode from 'qrcode-terminal';
 import fs from 'fs';
 import pino from 'pino';
@@ -19,12 +25,44 @@ let qrRetryCount = 0;
 const MAX_QR_RETRIES = 3;
 let resourcesLoaded = false;
 
+// 🔧 CORREÇÃO DO ERRO 405
+// O WhatsApp passou a recusar versões antigas do WhatsApp Web (405 "Connection Failure").
+// Essa é a versão mínima conhecida. Se o WhatsApp divulgar uma mais nova, ela é usada.
+// Se o 405 voltar no futuro, atualize esse número.
+const VERSAO_WA_MINIMA = [2, 3000, 1044015310];
+
+// Para de reconectar quando o servidor recusa a versão (405 não é erro temporário)
+const MAX_405_SEGUIDOS = 2;
+let erros405Seguidos = 0;
+
 // ⏰ Guarda o intervalo do verificador de desafios expirados (#desafio/#pronto,
 // 24h de prazo). Precisa ficar num módulo-level pra poder ser limpo em cada
 // reconexão — senão, toda vez que o WhatsApp reconectar, um NOVO setInterval
 // seria criado sem cancelar o anterior, e o aviso de "desafio não cumprido"
 // passaria a ser enviado em duplicidade (2x, 3x, 4x... a cada reconexão).
 let verificadorDesafiosInterval = null;
+
+// Compara duas versões [a, b, c]: true se a >= b
+function versaoMaiorOuIgual(a, b) {
+    for (let i = 0; i < 3; i++) {
+        if ((a[i] || 0) > (b[i] || 0)) return true;
+        if ((a[i] || 0) < (b[i] || 0)) return false;
+    }
+    return true;
+}
+
+// Busca a versão atual do WhatsApp Web; se falhar ou vier velha, usa a mínima
+async function obterVersaoWA() {
+    try {
+        const { version } = await fetchLatestWaWebVersion();
+        if (Array.isArray(version) && versaoMaiorOuIgual(version, VERSAO_WA_MINIMA)) {
+            return version;
+        }
+    } catch (err) {
+        console.log("⚠️ Não consegui buscar a versão do WhatsApp Web:", err.message);
+    }
+    return VERSAO_WA_MINIMA;
+}
 
 // 🔥 FUNÇÃO PARA CARREGAR RECURSOS ANTES DA CONEXÃO
 async function preloadResources() {
@@ -98,11 +136,11 @@ async function preloadResources() {
 
 function cleanupSocket(sock) {
     if (!sock) return;
-    
+
     try {
         console.log("🧹 Limpando socket anterior...");
         sock.ev.removeAllListeners();
-        
+
         if (sock.ws) {
             try {
                 sock.ws.close();
@@ -127,7 +165,7 @@ export async function connectToWhatsApp() {
         console.log("⏳ Já existe uma tentativa de conexão em andamento...");
         return currentSocket;
     }
-    
+
     isConnecting = true;
 
     if (reconnectTimeout) {
@@ -137,7 +175,7 @@ export async function connectToWhatsApp() {
 
     try {
         const delay = getReconnectDelay(reconnectAttempts);
-        
+
         if (reconnectAttempts > 0) {
             console.log("\n" + "=".repeat(60));
             console.log(`🔄 Tentativa de reconexão #${reconnectAttempts + 1}`);
@@ -158,15 +196,14 @@ export async function connectToWhatsApp() {
         }
 
         console.log("📡 Conectando ao WhatsApp...\n");
-        const { version } = await fetchLatestBaileysVersion();
-        console.log(`📱 Versão Baileys: ${version.join('.')}`);
-        
+        const version = await obterVersaoWA();
+        console.log(`📱 Versão WhatsApp Web: ${version.join('.')}`);
+
         const { state, saveCreds } = await useMultiFileAuthState('./auth_info');
 
         const sock = makeWASocket({
             version,
             auth: state,
-            printQRInTerminal: false,
             logger,
             defaultQueryTimeoutMs: 60000,
             keepAliveIntervalMs: 30000,
@@ -175,13 +212,13 @@ export async function connectToWhatsApp() {
             getMessage: async () => undefined,
             generateHighQualityLinkPreview: false,
             markMessageAsReadWhenReceived: false,
-            browser: ['Damas da Night Bot', 'Chrome', '120.0.0'],
+            browser: Browsers.macOS('Desktop'),
             connectTimeoutMs: 60000,
             retryRequestDelayMs: 500,
             maxMsgRetryCount: 3,
-            transactionOpts: { 
-                maxCommitRetries: 3, 
-                delayBetweenTriesMs: 2000 
+            transactionOpts: {
+                maxCommitRetries: 3,
+                delayBetweenTriesMs: 2000
             },
             shouldIgnoreJid: jid => false,
             cachedGroupMetadata: async (jid) => null,
@@ -193,7 +230,7 @@ export async function connectToWhatsApp() {
 
         sock.ev.on("connection.update", async (update) => {
             const { connection, lastDisconnect, qr, isOnline, isNewLogin } = update;
-            
+
             if (qr) {
                 qrRetryCount++;
                 console.log("\n" + "=".repeat(60));
@@ -203,9 +240,9 @@ export async function connectToWhatsApp() {
                 console.log("⚙️  Vá em: Configurações > Aparelhos conectados");
                 console.log("➕ Toque em: Conectar um aparelho");
                 console.log("📸 Escaneie o QR Code abaixo:\n");
-                
+
                 qrcode.generate(qr, { small: true });
-                
+
                 console.log("\n" + "=".repeat(60));
                 console.log("⏳ Aguardando leitura do QR Code...");
                 console.log("⚠️  O QR expira em ~30 segundos");
@@ -214,7 +251,7 @@ export async function connectToWhatsApp() {
                 if (qrRetryCount >= MAX_QR_RETRIES) {
                     console.log("⚠️ Muitas tentativas de QR. Reiniciando conexão...\n");
                     qrRetryCount = 0;
-                    
+
                     setTimeout(() => {
                         cleanupSocket(sock);
                         isConnecting = false;
@@ -239,6 +276,7 @@ export async function connectToWhatsApp() {
 
                 reconnectAttempts = 0;
                 qrRetryCount = 0;
+                erros405Seguidos = 0;
                 isConnecting = false;
 
                 if (isNewLogin) {
@@ -282,36 +320,62 @@ export async function connectToWhatsApp() {
 
             if (connection === "close") {
                 isConnecting = false;
-                
+
                 const statusCode = lastDisconnect?.error?.output?.statusCode;
                 const errorMessage = lastDisconnect?.error?.message || 'Desconhecido';
-                const shouldReconnect = statusCode !== DisconnectReason.loggedOut && statusCode !== 401;
+                const foiLogout = statusCode === DisconnectReason.loggedOut || statusCode === 401;
+                const foi405 = statusCode === 405;
+                const shouldReconnect = !foiLogout;
 
                 console.log("\n" + "=".repeat(60));
                 console.log("⚠️  DESCONEXÃO DETECTADA");
                 console.log("=".repeat(60));
                 console.log(`📊 Status Code: ${statusCode}`);
                 console.log(`📝 Motivo: ${errorMessage}`);
-                console.log(`🔌 Tipo: ${shouldReconnect ? 'Temporária' : 'Logout'}`);
+                console.log(`🔌 Tipo: ${foi405 ? 'Versão recusada pelo WhatsApp (405)' : shouldReconnect ? 'Temporária' : 'Logout'}`);
                 console.log("=".repeat(60) + "\n");
 
                 cleanupSocket(sock);
 
+                // 🛑 405: o servidor recusou a versão/plataforma. Insistir não resolve.
+                if (foi405) {
+                    erros405Seguidos++;
+
+                    if (erros405Seguidos >= MAX_405_SEGUIDOS) {
+                        console.log("=".repeat(60));
+                        console.log("🛑 ERRO 405 REPETIDO — PARANDO AS TENTATIVAS");
+                        console.log("=".repeat(60));
+                        console.log("O WhatsApp está recusando a versão que o bot envia.");
+                        console.log(`Versão usada: ${version.join('.')}`);
+                        console.log("O que fazer:");
+                        console.log("  1) Atualize o Baileys: npm install @whiskeysockets/baileys@latest");
+                        console.log("  2) Atualize VERSAO_WA_MINIMA neste arquivo");
+                        console.log("  3) Se continuar, troque Platform.WEB por Platform.MACOS");
+                        console.log("     no pacote (patch-package) ou teste o fork @oxidezap/baileyrs");
+                        console.log("  4) Depois reinicie: pm2 restart damasnight-bot");
+                        console.log("(As credenciais em auth_info NÃO foram apagadas.)");
+                        console.log("=".repeat(60) + "\n");
+                        return;
+                    }
+                } else {
+                    erros405Seguidos = 0;
+                }
+
                 if (shouldReconnect) {
                     reconnectAttempts++;
                     const nextDelay = getReconnectDelay(reconnectAttempts);
-                    
+
                     console.log("🔄 Reconexão automática ativada");
                     console.log(`📈 Tentativa: ${reconnectAttempts}`);
                     console.log(`⏰ Próxima tentativa em: ${(nextDelay / 1000).toFixed(1)}s\n`);
-                    
+
                     reconnectTimeout = setTimeout(() => {
                         reconnectTimeout = null;
                         connectToWhatsApp();
                     }, nextDelay);
                 } else {
                     console.log("🚪 Sessão encerrada. Novo QR necessário.");
-                    
+
                     try {
                         if (fs.existsSync('./auth_info')) {
                             fs.rmSync('./auth_info', { recursive: true, force: true });
@@ -320,13 +384,13 @@ export async function connectToWhatsApp() {
                     } catch (err) {
                         console.error("⚠️ Erro ao remover auth:", err.message);
                     }
-                    
+
                     console.log("🔄 Reiniciando para gerar novo QR Code...\n");
-                    
+
                     reconnectAttempts = 0;
                     qrRetryCount = 0;
                     resourcesLoaded = false; // Reset para recarregar recursos
-                    
+
                     setTimeout(() => {
                         connectToWhatsApp();
                     }, 3000);
@@ -337,7 +401,7 @@ export async function connectToWhatsApp() {
         sock.ev.on('messages.upsert', async ({ messages }) => {
             const msg = messages[0];
             if (!msg) return;
-            
+
             console.log('🟢 MENSAGEM CAPTURADA PELO HANDLER!');
             await handleMessages(sock, msg);
         });
@@ -358,7 +422,7 @@ export async function connectToWhatsApp() {
         console.error("📝 Mensagem:", error.message);
         console.error("📚 Stack:", error.stack);
         console.error("=".repeat(60) + "\n");
-        
+
         isConnecting = false;
 
         if (currentSocket) {
@@ -368,16 +432,16 @@ export async function connectToWhatsApp() {
 
         reconnectAttempts++;
         const nextDelay = getReconnectDelay(reconnectAttempts);
-        
+
         console.log("🔄 Tentando reconectar após erro...");
         console.log(`📈 Tentativa: ${reconnectAttempts}`);
         console.log(`⏰ Próxima tentativa em: ${(nextDelay / 1000).toFixed(1)}s\n`);
-        
+
         reconnectTimeout = setTimeout(() => {
             reconnectTimeout = null;
             connectToWhatsApp();
         }, nextDelay);
-        
+
         return null;
     }
 }
@@ -386,7 +450,7 @@ export function disconnectWhatsApp() {
     console.log("\n" + "=".repeat(60));
     console.log("🛑 Desconexão manual solicitada");
     console.log("=".repeat(60) + "\n");
-    
+
     if (reconnectTimeout) {
         clearTimeout(reconnectTimeout);
         reconnectTimeout = null;
@@ -398,17 +462,18 @@ export function disconnectWhatsApp() {
         verificadorDesafiosInterval = null;
         console.log("⏹️  Verificador de desafios expirados cancelado");
     }
-    
+
     if (currentSocket) {
         cleanupSocket(currentSocket);
         currentSocket = null;
         console.log("🧹 Socket limpo");
     }
-    
+
     isConnecting = false;
     reconnectAttempts = 0;
     qrRetryCount = 0;
-    
+    erros405Seguidos = 0;
+
     console.log("✅ Bot desconectado com sucesso\n");
 }
 
