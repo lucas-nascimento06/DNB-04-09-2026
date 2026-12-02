@@ -30,7 +30,7 @@ const MODELO_POSTER =
 ✍️ Escreva uma mensagem para aquela pessoa especial que você gosta e admira no grupo:📜
 
 
-*------------------------------*
+*-----------------------------*
 
 💬 *ESCREVA SUA MENSAGEM AQUI:* 
 
