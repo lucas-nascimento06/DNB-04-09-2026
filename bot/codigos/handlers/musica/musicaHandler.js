@@ -23,6 +23,12 @@ fs.mkdirSync('./downloads', { recursive: true });
 const CUSTO_MUSICA = 50;
 
 // ============================================
+// 🐞 DEBUG: mostra o MOTIVO REAL do erro na mensagem do chat.
+// Deixe true enquanto estiver caçando o problema; depois mude pra false.
+// ============================================
+const DEBUG_ERRO_NO_CHAT = true;
+
+// ============================================
 // 🖼️ FOTOS LOCAIS DO POSTER (pasta bot/codigos/foto-musicas)
 // ✨ Sorteadas ALEATORIAMENTE a cada #play, evitando repetir
 //    a mesma imagem duas vezes seguidas.
@@ -83,9 +89,11 @@ async function gerarThumbnail(buffer, size = 256) {
 }
 
 function formatarDuracao(segundos) {
+    // Se vier "3:45" (timestamp em texto), devolve como está
+    if (typeof segundos === 'string') return segundos || '0:00';
     if (!segundos) return '0:00';
     const minutos = Math.floor(segundos / 60);
-    const segs = segundos % 60;
+    const segs = Math.floor(segundos % 60);
     return `${minutos}:${segs.toString().padStart(2, '0')}`;
 }
 
@@ -285,6 +293,21 @@ async function cobrarDcMusica(userId, valor) {
     }
 }
 
+// 💸 ESTORNO: devolve os DC quando a música não pôde ser entregue
+async function estornarDcMusica(userId, valor) {
+    try {
+        await pool.query(
+            `UPDATE damas_dc_wallets SET saldo = saldo + $1, atualizado_em = NOW() WHERE user_id = $2`,
+            [valor, userId]
+        );
+        console.log(`💸 [ESTORNO] ${valor} DC devolvidos para ${userId}`);
+        return true;
+    } catch (err) {
+        console.error('❌ [ESTORNO] Falha ao devolver DC:', err.message);
+        return false;
+    }
+}
+
 async function processarFila() {
     if (processandoMusica || filaMusicas.length === 0) return;
     processandoMusica = true;
@@ -304,6 +327,12 @@ async function baixarEEnviarMusica(sock, from, termo, senderId, messageKey, orig
     let dados = null;
     let url = null;
 
+    const contextoCitacao = {
+        stanzaId: originalMessage.key.id,
+        participant: originalMessage.key.participant || originalMessage.key.remoteJid,
+        quotedMessage: originalMessage.message
+    };
+
     try {
         // ── 1. POSTER INICIAL ────────────────────────────────────────────────
         console.log('📸 Iniciando download do poster...');
@@ -322,22 +351,25 @@ async function baixarEEnviarMusica(sock, from, termo, senderId, messageKey, orig
             console.log('✅ Poster carregado, enviando...');
             const enviado = await sendMediaWithThumbnail(sock, from, posterBuffer, captionPoster, [senderId]);
             if (!enviado) {
-                await sock.sendMessage(from, { text: captionPoster, mentions: [senderId], quoted: originalMessage });
+                await sock.sendMessage(from, { text: captionPoster, mentions: [senderId] }, { quoted: originalMessage });
             }
         } else {
-            await sock.sendMessage(from, { text: captionPoster, mentions: [senderId], quoted: originalMessage });
+            await sock.sendMessage(from, { text: captionPoster, mentions: [senderId] }, { quoted: originalMessage });
         }
 
         // ── 2. BUSCA DADOS DA MÚSICA ─────────────────────────────────────────
         console.log(`🔍 Buscando: ${termo}`);
-        url = await buscarUrlPorNome(termo);
+        // buscarUrlPorNome devolve { url, info }. Guardamos o objeto inteiro
+        // pra reaproveitar o info e usamos só a string da URL no download.
+        const resultadoBusca = await buscarUrlPorNome(termo);
+        url = resultadoBusca.url;
 
         console.log(`📊 Obtendo dados da música...`);
-        dados = await obterDadosMusica(url);
+        dados = await obterDadosMusica(resultadoBusca);
 
         // 🧹 Remove sufixo "- Topic" (canais auto-gerados do YouTube)
-        dados.autor = limparNomeArtista(dados.autor);
-        dados.titulo = limparNomeArtista(dados.titulo);
+        dados.autor = limparNomeArtista(dados.autor) || 'Desconhecido';
+        dados.titulo = limparNomeArtista(dados.titulo) || termo;
 
         console.log(`📄 Dados obtidos: ${dados.titulo} - ${dados.autor}`);
 
@@ -363,15 +395,11 @@ async function baixarEEnviarMusica(sock, from, termo, senderId, messageKey, orig
                             `#NoitePerfeita #DamasDaNight #VibeBoa\n\n` +
                             `@${senderId.split('@')[0]}\n\n` +
                             `💃✨🅢🅘🅝🅣🅐 🅞 🅡🅘🅣🅜🅞. 🅑🅡🅘🅛🅗🅔 🅝🅐 🅟🅘🅢🅣🅐✨🕺\n` +
-                            `⬇️ 𝙱𝙰𝙸𝚇𝙰𝙽𝙳𝙾 𝚂𝙴𝚄 𝙷𝙸𝚃... 🎧\n💃 𝙿𝚁𝙴𝙿𝙰𝚁𝙰 𝙿𝚁𝙰 𝙳𝙰𝙽𝙲̧𝙰𝚁! 🕺\n`+
+                            `⬇️ 𝙱𝙰𝙸𝚇𝙰𝙽𝙳𝙾 𝚂𝙴𝚄 𝙷𝙸𝚃... 🎧\n💃 𝙿𝚁𝙴𝙿𝙰𝚁𝙰 𝙿𝚁𝙰 𝙳𝙰𝙽𝙲̧𝙰𝚁! 🕺\n` +
                             `🔥 𝙰 𝙵𝙴𝚂𝚃𝙰 𝚅𝙰𝙸 𝙲𝙾𝙼𝙴𝙲̧𝙰𝚁! 🎉`,
                         jpegThumbnail: thumb,
                         mentions: [senderId],
-                        contextInfo: {
-                            stanzaId: originalMessage.key.id,
-                            participant: originalMessage.key.participant || originalMessage.key.remoteJid,
-                            quotedMessage: originalMessage.message
-                        }
+                        contextInfo: contextoCitacao
                     });
                     console.log(`✅ Thumbnail enviada!`);
                     thumbnailEnviada = true;
@@ -391,17 +419,13 @@ async function baixarEEnviarMusica(sock, from, termo, senderId, messageKey, orig
                     `@${senderId.split('@')[0]}\n\n` +
                     `⬇️ Baixando... 🎧`,
                 mentions: [senderId],
-                contextInfo: {
-                    stanzaId: originalMessage.key.id,
-                    participant: originalMessage.key.participant || originalMessage.key.remoteJid,
-                    quotedMessage: originalMessage.message
-                }
+                contextInfo: contextoCitacao
             });
         }
 
         // ── 4. DOWNLOAD E ENVIO DO ÁUDIO (SEMPRE MP3) ────────────────────────
         console.log(`⬇️ Baixando áudio: ${dados.titulo} - ${dados.autor}`);
-        const result = await baixarMusicaBuffer(url);
+        const result = await baixarMusicaBuffer(url); // url é string aqui
 
         const nomeFormatado = limparNomeArquivo(`${dados.autor} - ${dados.titulo}`);
         const nomeArquivo = `${nomeFormatado}.mp3`;
@@ -418,15 +442,15 @@ async function baixarEEnviarMusica(sock, from, termo, senderId, messageKey, orig
                 mimetype: 'audio/mpeg',
                 fileName: nomeArquivo,
                 ptt: false,
-                contextInfo: {
-                    stanzaId: originalMessage.key.id,
-                    participant: originalMessage.key.participant || originalMessage.key.remoteJid,
-                    quotedMessage: originalMessage.message
-                }
+                contextInfo: contextoCitacao
             });
             console.log(`✅ Áudio enviado!`, sentAudio?.key);
         } catch (audioErr) {
+            // Antes o erro era engolido e o bot dizia "sucesso". Agora propaga
+            // para o catch principal, que avisa o usuário e estorna os DC.
             console.error(`❌ Erro ao enviar áudio:`, audioErr.message);
+            if (fs.existsSync(caminhoFinal)) fs.unlinkSync(caminhoFinal);
+            throw new Error(`Falha ao enviar o áudio: ${audioErr.message}`);
         }
 
         if (fs.existsSync(caminhoFinal)) fs.unlinkSync(caminhoFinal);
@@ -434,23 +458,44 @@ async function baixarEEnviarMusica(sock, from, termo, senderId, messageKey, orig
         console.log(`✅ Música enviada com sucesso!`);
 
     } catch (err) {
+        // Log completo (mensagem + stack) pra descobrir a causa real
         console.error('❌ Erro ao processar música:', err);
-        if (fs.existsSync(caminhoCompleto)) fs.unlinkSync(caminhoCompleto);
+        if (err?.stderr) console.error('❌ [STDERR]:', String(err.stderr).slice(0, 1500));
+        try {
+            if (fs.existsSync(caminhoCompleto)) fs.unlinkSync(caminhoCompleto);
+        } catch {}
 
+        // 💸 Devolve os DC, já que a pessoa não recebeu a música
+        const estornou = await estornarDcMusica(extractDigits(senderId), CUSTO_MUSICA);
+
+        const msgErro = String(err?.message || '');
         let mensagemErro = `❌ Ops! Não consegui baixar "${termo}".`;
-        if (err.message?.includes('EBUSY')) {
+        if (msgErro.includes('EBUSY')) {
             mensagemErro += '\n⏳ Bot ocupado, tente novamente em instantes.';
-        } else if (err.message?.includes('No video found')) {
-            mensagemErro += '\n🔍 Não encontrei. Tente: [música - cantor/banda]';
-        } else if (err.message?.includes('timeout')) {
+        } else if (/No video found|Nenhum vídeo|Não foi possível encontrar/i.test(msgErro)) {
+            mensagemErro += '\n🔍 Não encontrei. Tente: [cantor/banda - música]';
+        } else if (/timeout|timed out|ETIMEDOUT/i.test(msgErro)) {
             mensagemErro += '\n⏱️ Tempo esgotado. Tente uma música mais curta.';
+        } else if (err?.botCheck) {
+            mensagemErro += '\n🍪 O YouTube pediu verificação. Avise o administrador.';
         }
 
-        await sock.sendMessage(from, {
-            text: `@${senderId.split('@')[0]}\n\n${mensagemErro}`,
-            mentions: [senderId],
-            quoted: originalMessage
-        });
+        if (estornou) {
+            mensagemErro += `\n💸 Seus ${CUSTO_MUSICA} DC foram devolvidos.`;
+        }
+
+        if (DEBUG_ERRO_NO_CHAT) {
+            mensagemErro += `\n\n🐞 Motivo: ${msgErro.slice(0, 300) || 'erro desconhecido'}`;
+        }
+
+        try {
+            await sock.sendMessage(from, {
+                text: `@${senderId.split('@')[0]}\n\n${mensagemErro}`,
+                mentions: [senderId]
+            }, { quoted: originalMessage });
+        } catch (sendErr) {
+            console.error('❌ Não consegui nem avisar o usuário do erro:', sendErr.message);
+        }
     }
 }
 
@@ -487,11 +532,8 @@ export async function handleMusicaCommands(sock, message, from) {
         termo = matchComDc[2].trim();
     }
 
-    // ✅ FIX: antes era "message.key.participant || message.key.remoteJid",
-    // que em grupos com privacidade LID ativada podia gerar um ID diferente
-    // do usado pelo dcTracker.js pra creditar DC (que prioriza
-    // participantAlt). Agora usa getNumeroReal(), igual aos outros handlers
-    // de DC (dcHandler, dcTransferHandler, lanceHandler, arrematarHandler).
+    // ✅ FIX: usa getNumeroReal(), igual aos outros handlers de DC
+    // (dcHandler, dcTransferHandler, lanceHandler, arrematarHandler).
     const senderId = getNumeroReal(message);
     const messageKey = message.key;
     const originalMessage = message;
@@ -501,9 +543,8 @@ export async function handleMusicaCommands(sock, message, from) {
     if (!termo) {
         await sock.sendMessage(from, {
             text: `@${senderId.split('@')[0]}\n\nUso correto: *#play ${CUSTO_MUSICA}dc [cantor/banda - música]*\nExemplo: _#play ${CUSTO_MUSICA}dc Bon Jovi - Always_`,
-            mentions: [senderId],
-            quoted: originalMessage
-        });
+            mentions: [senderId]
+        }, { quoted: originalMessage });
         return true;
     }
 
@@ -516,18 +557,16 @@ export async function handleMusicaCommands(sock, message, from) {
         console.error('[handleMusicaCommands] Erro ao cobrar DC:', err.message);
         await sock.sendMessage(from, {
             text: `@${senderId.split('@')[0]}\n\n❌ Deu erro ao consultar seu saldo de DC. Tenta de novo daqui a pouco.`,
-            mentions: [senderId],
-            quoted: originalMessage
-        });
+            mentions: [senderId]
+        }, { quoted: originalMessage });
         return true;
     }
 
     if (!cobranca.sucesso) {
         await sock.sendMessage(from, {
             text: `@${senderId.split('@')[0]}\n\n❌ Saldo insuficiente! 🪙\nVocê tem apenas *${cobranca.saldoAtual.toLocaleString('pt-BR')} DC*, e a música custa *${CUSTO_MUSICA} DC*.\n\n💬 Continue conversando no grupo Damas e juntando suas DCs pra pedir músicas! 💃🕺`,
-            mentions: [senderId],
-            quoted: originalMessage
-        });
+            mentions: [senderId]
+        }, { quoted: originalMessage });
         return true;
     }
 
@@ -539,9 +578,8 @@ export async function handleMusicaCommands(sock, message, from) {
               `🔊 .¸¸.·♩♪♫ *SEGURA ESSA, DﾑMﾑS!* ♫♪♩·.¸¸.·\n` +
               `🎶 Solta o som! 🍻🔥\n\n` +
               `💬 Continue conversando no grupo DﾑMﾑS e juntando suas DCs pra pedir mais músicas! 💃🕺`,
-        mentions: [senderId],
-        quoted: originalMessage
-    });
+        mentions: [senderId]
+    }, { quoted: originalMessage });
     // ──────────────────────────────────────────────────────────────────────
 
     filaMusicas.push({ sock, from, termo, senderId, messageKey, originalMessage });
@@ -549,9 +587,8 @@ export async function handleMusicaCommands(sock, message, from) {
     if (filaMusicas.length > 1) {
         await sock.sendMessage(from, {
             text: `@${senderId.split('@')[0]}\n\n⏳ Sua música está na fila! Posição: ${filaMusicas.length}\n💃 Aguarde um momento... 🎵`,
-            mentions: [senderId],
-            quoted: originalMessage
-        });
+            mentions: [senderId]
+        }, { quoted: originalMessage });
     }
 
     processarFila();

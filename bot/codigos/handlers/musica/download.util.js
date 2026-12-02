@@ -22,13 +22,17 @@ const QUALIDADE_MP3 = '128K';
 // Ordem de escolha:
 //   1) cookies.txt (YTDLP_COOKIES_FILE, ao lado deste arquivo, raiz do projeto,
 //      pasta atual ou ~/cookies.txt)
-//   2) No Windows sem arquivo: cookies do Firefox
+//   2) Navegador, SOMENTE se YTDLP_COOKIES_BROWSER estiver definido
 //   3) Sem nada: roda sem cookies
 //
 // Variáveis de ambiente opcionais:
 //   YTDLP_COOKIES_FILE=/caminho/cookies.txt
 //   YTDLP_COOKIES_BROWSER=firefox   (vazio = não usa navegador)
-//   YTDLP_JS_RUNTIME=node           (runtime JS p/ desafios do YouTube; vazio = padrão do yt-dlp)
+//   YTDLP_JS_RUNTIME=deno           (runtime JS p/ desafios do YouTube; vazio = padrão do yt-dlp)
+//   YTDLP_REMOTE_COMPONENTS=ejs:github  (só se o pacote yt-dlp-ejs NÃO estiver instalado; vazio = não usa)
+//
+// IMPORTANTE: instale/atualize com  pip install -U "yt-dlp[default]"
+// (o [default] traz o yt-dlp-ejs, que resolve os desafios JS do YouTube)
 function detectarCookiesFile() {
     const candidatos = [
         join(__dirname, 'cookies.txt'),                   // bot/codigos/handlers/musica/cookies.txt
@@ -54,13 +58,18 @@ if (COOKIES_ORIGINAL) {
     }
 }
 
-const COOKIES_BROWSER = process.env.YTDLP_COOKIES_BROWSER !== undefined
-    ? process.env.YTDLP_COOKIES_BROWSER.trim()
-    : (process.platform === 'win32' ? 'firefox' : '');
+// ✅ Navegador só é usado se você pedir explicitamente (antes, no Windows,
+// o padrão era 'firefox', o que podia quebrar o download sem aviso).
+const COOKIES_BROWSER = (process.env.YTDLP_COOKIES_BROWSER || '').trim();
 
+// Runtime JS: vazio = o yt-dlp escolhe sozinho (Deno por padrão).
+// Forçar 'node' quebra quando o Node é antigo (yt-dlp marca como "unsupported").
 const JS_RUNTIME = process.env.YTDLP_JS_RUNTIME !== undefined
     ? process.env.YTDLP_JS_RUNTIME.trim()
-    : 'node';
+    : '';
+
+// Componentes remotos (baixa o solver do GitHub). Só use se o yt-dlp-ejs não estiver instalado.
+const REMOTE_COMPONENTS = (process.env.YTDLP_REMOTE_COMPONENTS || '').trim();
 
 // Mostra uma vez, na inicialização, qual modo de autenticação será usado
 if (COOKIES_ORIGINAL) {
@@ -85,13 +94,15 @@ function argsAutenticacao() {
         args.push('--cookies-from-browser', COOKIES_BROWSER);
     }
 
-    // Runtime JS para resolver os desafios (o yt-dlp só usa Deno por padrão)
+    // Runtime JS (só se definido; vazio = padrão do yt-dlp)
     if (JS_RUNTIME) {
         args.push('--js-runtimes', JS_RUNTIME);
     }
 
-    // Baixa/usa o script solver dos desafios JS (fica em cache após a 1ª vez)
-    args.push('--remote-components', 'ejs:github');
+    // Solver remoto (só se definido; o pacote yt-dlp-ejs já cobre isso)
+    if (REMOTE_COMPONENTS) {
+        args.push('--remote-components', REMOTE_COMPONENTS);
+    }
 
     return args;
 }
@@ -118,7 +129,7 @@ async function verificarYtDlp() {
             '❌ yt-dlp não encontrado!\n' +
             'Instale no Termux com:\n' +
             '  pkg install python ffmpeg\n' +
-            '  pip install -U yt-dlp'
+            '  pip install -U "yt-dlp[default]"'
         );
     }
 }
@@ -132,7 +143,79 @@ function isErroDeLogin(msg) {
     return msg.includes('Sign in to confirm');
 }
 
-// 🔍 BUSCAR MÚSICA POR NOME
+// 🔎 Extrai do erro do yt-dlp só as linhas úteis (ERROR / WARNING sobre desafios)
+function resumirErroYtDlp(err) {
+    const texto = `${err?.stderr || ''}\n${err?.message || ''}`;
+    const linhas = texto
+        .split('\n')
+        .map(l => l.trim())
+        .filter(l => /^ERROR:|challenge|JS runtime|ffmpeg|ffprobe|HTTP Error|Unable to|Video unavailable|age/i.test(l));
+    return linhas.slice(0, 6).join(' | ') || (err?.message || 'erro desconhecido').slice(0, 300);
+}
+
+// 🔎 BUSCA 1: biblioteca yt-search (rápida, mas quebra quando o YouTube muda)
+async function buscarComYtSearch(termo) {
+    const resultados = await ytSearch(termo);
+
+    if (!resultados?.videos?.length) {
+        throw new Error('yt-search não retornou vídeos.');
+    }
+
+    const video = resultados.videos[0];
+    return {
+        url: video.url,
+        info: {
+            titulo: video.title,
+            autor: video.author?.name || video.author || 'Desconhecido',
+            duracao: video.duration?.seconds || video.timestamp || 0,
+            thumbnailUrl: video.thumbnail || video.image,
+            url: video.url
+        }
+    };
+}
+
+// 🔎 BUSCA 2 (FALLBACK): o próprio yt-dlp, o mesmo método que funcionou no teste manual
+async function buscarComYtDlp(termo) {
+    const args = [
+        `ytsearch1:${termo}`,
+        '--flat-playlist',
+        '--dump-json',
+        '--no-warnings',
+        '--playlist-end', '1'
+    ];
+
+    const { stdout } = await execFileAsync('yt-dlp', args, {
+        maxBuffer: 50 * 1024 * 1024,
+        timeout: 60 * 1000
+    });
+
+    const primeiraLinha = stdout.split('\n').map(l => l.trim()).find(Boolean);
+    if (!primeiraLinha) {
+        throw new Error('yt-dlp não retornou resultados.');
+    }
+
+    const data = JSON.parse(primeiraLinha);
+    if (!data?.id) {
+        throw new Error('yt-dlp retornou resultado sem id.');
+    }
+
+    const url = data.url && /^https?:\/\//.test(data.url)
+        ? data.url
+        : `https://www.youtube.com/watch?v=${data.id}`;
+
+    return {
+        url,
+        info: {
+            titulo: data.title || termo,
+            autor: data.uploader || data.channel || 'Desconhecido',
+            duracao: data.duration || 0,
+            thumbnailUrl: `https://i.ytimg.com/vi/${data.id}/hqdefault.jpg`,
+            url
+        }
+    };
+}
+
+// 🔍 BUSCAR MÚSICA POR NOME (yt-search primeiro, yt-dlp como reserva)
 export async function buscarUrlPorNome(termo) {
     const cacheKey = termo.toLowerCase().trim();
     const cached = urlCache.get(cacheKey);
@@ -142,32 +225,35 @@ export async function buscarUrlPorNome(termo) {
         return { url: cached.url, info: cached.info };
     }
 
+    const inicio = Date.now();
+    console.log(`🔍 [BUSCA] "${termo}"`);
+
+    let resultado = null;
+
+    // Tentativa 1: yt-search
     try {
-        console.log(`🔍 [BUSCA] "${termo}"`);
-        const inicio = Date.now();
-        const resultados = await ytSearch(termo);
+        resultado = await buscarComYtSearch(termo);
+        console.log(`✅ [BUSCA] yt-search OK em ${Date.now() - inicio}ms`);
+    } catch (err1) {
+        console.error(`⚠️ [BUSCA] yt-search falhou: ${err1.message}`);
+        console.log('🔄 [BUSCA] Tentando via yt-dlp (ytsearch1)...');
 
-        if (!resultados?.videos?.length) {
-            throw new Error('Nenhum vídeo encontrado.');
+        // Tentativa 2: yt-dlp
+        try {
+            await verificarYtDlp();
+            resultado = await buscarComYtDlp(termo);
+            console.log(`✅ [BUSCA] yt-dlp OK em ${Date.now() - inicio}ms`);
+        } catch (err2) {
+            console.error(`❌ [BUSCA] yt-dlp também falhou: ${resumirErroYtDlp(err2)}`);
+            throw new Error(
+                `Não foi possível encontrar: ${termo} ` +
+                `(yt-search: ${err1.message} | yt-dlp: ${resumirErroYtDlp(err2)})`
+            );
         }
-
-        const video = resultados.videos[0];
-        const url = video.url;
-
-        const info = {
-            titulo: video.title,
-            autor: video.author?.name || video.author || 'Desconhecido',
-            duracao: video.duration?.seconds || video.timestamp || 0,
-            thumbnailUrl: video.thumbnail || video.image,
-            url: url
-        };
-
-        urlCache.set(cacheKey, { url, info, timestamp: Date.now() });
-        console.log(`✅ [BUSCA] ${Date.now() - inicio}ms`);
-        return { url, info };
-    } catch (err) {
-        throw new Error(`Não foi possível encontrar: ${termo}`);
     }
+
+    urlCache.set(cacheKey, { url: resultado.url, info: resultado.info, timestamp: Date.now() });
+    return resultado;
 }
 
 async function resolverUrl(input) {
@@ -225,7 +311,7 @@ export async function obterDadosMusica(url) {
             thumbnailUrl: data.thumbnail
         };
     } catch (err) {
-        throw new Error(`Erro ao obter informações: ${err.message}`);
+        throw new Error(`Erro ao obter informações: ${resumirErroYtDlp(err)}`);
     }
 }
 
@@ -317,14 +403,14 @@ async function baixarComYtDlp(urlResolvida, tentativa = 1) {
 
         return { buffer, metodo: 'yt-dlp', formato };
     } catch (err) {
-        console.error(`❌ [YT-DLP] Tentativa ${tentativa} falhou:`, err.message);
+        console.error(`❌ [YT-DLP] Tentativa ${tentativa} falhou: ${resumirErroYtDlp(err)}`);
 
         // 🍪 BOT-CHECK: repetir só piora o bloqueio, aborta na hora
-        if (isErroDeLogin(err.message)) {
+        if (isErroDeLogin(err.message) || isErroDeLogin(err.stderr || '')) {
             if (COOKIES_ORIGINAL) {
                 console.error(`🍪 [DICA] O YouTube pediu login mesmo com cookies. O arquivo ${COOKIES_ORIGINAL} provavelmente expirou: exporte um cookies.txt novo (de preferência de uma aba anônima, em youtube.com/robots.txt).`);
-            } else if (process.platform === 'win32') {
-                console.error('🍪 [DICA] O YouTube pediu login. Verifique se o Firefox está logado no YouTube (mesmo usuário do Windows em que o bot roda).');
+            } else if (COOKIES_BROWSER) {
+                console.error(`🍪 [DICA] O YouTube pediu login. Verifique se o ${COOKIES_BROWSER} está logado no YouTube.`);
             } else {
                 console.error('🍪 [DICA] O YouTube pediu login. Coloque um cookies.txt em bot/codigos/handlers/musica/ (ou na raiz do projeto) e reinicie o bot.');
             }
@@ -336,6 +422,12 @@ async function baixarComYtDlp(urlResolvida, tentativa = 1) {
 
         if (err.message.includes('could not find') && err.message.includes('cookies database')) {
             console.error('🍪 [DICA] O navegador de cookies não existe neste sistema. Use YTDLP_COOKIES_BROWSER= (vazio) ou um cookies.txt.');
+        }
+
+        // 🧩 DESAFIOS JS DO YOUTUBE: yt-dlp desatualizado ou sem solver/runtime
+        const textoErro = `${err.stderr || ''}\n${err.message || ''}`;
+        if (/challenge|page needs to be reloaded|Signature solving failed|No supported JavaScript runtime/i.test(textoErro)) {
+            console.error('🧩 [DICA] Falha nos desafios JS do YouTube. Atualize com: pip install -U "yt-dlp[default]" e rode: yt-dlp --rm-cache-dir. Confira também se há um runtime JS (deno ou node recente).');
         }
 
         // 🎵 PROBLEMA DE FORMATO
@@ -390,8 +482,8 @@ export async function baixarMusicaBuffer(url) {
         console.log(`✅ [TOTAL] ${(Date.now() - inicioTotal) / 1000}s`);
         return result;
     } catch (err) {
-        console.error(`❌ [DOWNLOAD] Erro: ${err.message}`);
-        const e = new Error(`Falha no download: ${err.message}`);
+        console.error(`❌ [DOWNLOAD] Erro: ${resumirErroYtDlp(err)}`);
+        const e = new Error(`Falha no download: ${resumirErroYtDlp(err)}`);
         e.botCheck = err.botCheck || isErroDeLogin(err.message);
         throw e;
     }
