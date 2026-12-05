@@ -146,6 +146,11 @@ export const CONFIG = {
         // brincadeirachaoucafe/bcc = poster + regras (ADM marca todos e fixa)
         // icc/iniciabrincadeiracc = ADM inicia a brincadeira | ebcc/encerrabrincadeiracc = ADM encerra
         'chaoucafe cc cha cafe ajudachaoucafe brincadeirachaoucafe bcc icc iniciabrincadeiracc ebcc encerrabrincadeiracc ' +
+        // Amigo Secreto Damas da Night (amigosecretodamas)
+        // insc/inscrever = inscrição (foto + comando) | amigo = o bot manda no PV quem a pessoa tirou
+        // desistir = sai da lista antes do sorteio | amigosecreto/asr = regras | ascomandos/asc = comandos
+        // ADM: las/listaamigosecreto = envia e fixa a lista | tirar/sortear = sorteio | asreset = zera um evento
+        'insc inscrever amigo desistir las listaamigosecreto tirar sortear asreset amigosecreto asr ascomandos asc ' +
         // Desafio do Namoro (ndesafio/nd = ADM, cumpri/cumprir/c = casais, ndstatus/nds = ADM, vd = ADM, dlista/dl = ADM)
         // bnz = ADM, limpa e zera toda a brincadeira do namoro
         'ndesafio nd cumpri cumprir ndstatus nds vd dlista dl bnz')

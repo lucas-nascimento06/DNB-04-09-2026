@@ -151,6 +151,11 @@ import {
 //     handleBrincadeiraNamoro
 // } from '../command/brincadeiraNamoroHandler.js';
 
+// 🎁 IMPORT — amigo secreto Damas da Night (#insc, #las, #tirar, #amigo)
+import {
+    handleAmigoSecreto
+} from '../command/amigosecretodamas/index.js';
+
 // 🍵☕ IMPORT — brincadeira Chá ou Café (#chaoucafe/#cc, #cha, #cafe, #ajudachaoucafe)
 // ⚠️ Ajuste o caminho se a pasta da brincadeira estiver em outro lugar.
 import chaOuCafe from '../command/brincadeirachaoucafe/index.js';
@@ -435,6 +440,18 @@ export async function handleMessages(sock, message) {
             // const namoroHandled = await handleBrincadeiraNamoro(sock, message, content, from, OWNER_NUMBERS);
             const namoroHandled = await handleBrincadeiraAcorrentados(sock, message, content, from, OWNER_NUMBERS);
             if (namoroHandled) return;
+        }
+
+        // ============================================
+        // 🎁 AMIGO SECRETO DAMAS DA NIGHT
+        // (#insc, #inscrever, #amigo, #desistir, #las, #listaamigosecreto,
+        //  #tirar, #sortear, #asreset, #amigosecreto/#asr, #ascomandos/#asc)
+        // Fica junto das outras brincadeiras, antes dos comandos gerais e da IA.
+        // Devolve true só quando a mensagem é de um comando do amigo secreto.
+        // ============================================
+        if (from.endsWith('@g.us')) {
+            const amigoSecretoHandled = await handleAmigoSecreto(sock, message, content, from, OWNER_NUMBERS);
+            if (amigoSecretoHandled) return;
         }
 
         // ============================================
