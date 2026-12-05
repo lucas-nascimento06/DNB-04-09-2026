@@ -9,6 +9,7 @@ import {
     obterDataSorteio, salvarDataSorteio,
 } from './dados.js';
 import { atualizarListaFixada } from './listas.js';
+import { atualizarListaPresentes } from './presentes.js';
 import { enviarAmigoNoPv } from './revelar.js';
 
 const emAndamento = new Set(); // uma pessoa não dispara dois #tirar ao mesmo tempo
@@ -73,7 +74,8 @@ export async function tratarSorteio(sock, message, from, jid, userId, texto) {
 
         if (primeiraVez) {
             console.log(`[amigosecreto] sorteio ${chave} gerado por ${userId}`);
-            await atualizarListaFixada(sock, from, chave); // lista passa a mostrar "sorteio liberado"
+            await atualizarListaFixada(sock, from, chave);    // lista de inscritos passa a mostrar "sorteio liberado"
+            await atualizarListaPresentes(sock, from, chave); // lista de presentes (todos pendentes) no check-in
         }
     } finally {
         emAndamento.delete(trava);

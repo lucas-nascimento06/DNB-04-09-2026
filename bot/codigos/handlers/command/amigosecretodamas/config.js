@@ -4,11 +4,17 @@
 // grupo onde as inscrições e o sorteio acontecem (troque se for outro grupo)
 export const GRUPO_PRINCIPAL = '120363412511975026@g.us';
 
+// grupo de acompanhamento "check-in de natal": recebe a lista de inscritos fixada, os presentes
+// enviados (#pnatal) e a lista de presentes (enviaram / pendentes).
+// COLOQUE AQUI O ID DO GRUPO (termina em @g.us). Vazio = não envia nada para lá.
+export const GRUPO_CHECKIN = '';
+
 // grupos onde os comandos funcionam
 export const GRUPOS_PERMITIDOS = [GRUPO_PRINCIPAL];
 
-// para onde vai a lista fixada automática (pode colocar mais de um grupo)
-export const GRUPOS_LISTA_FIXADA = [GRUPO_PRINCIPAL];
+// para onde vai a lista de inscritos fixada automática.
+// Hoje: grupo principal + check-in. Só no check-in: [GRUPO_CHECKIN]
+export const GRUPOS_LISTA_FIXADA = [GRUPO_PRINCIPAL, GRUPO_CHECKIN].filter(Boolean);
 
 // Os dois amigos secretos. Para desligar um deles: ativo: false.
 // A data do SORTEIO fica no banco (#asdata). Aqui ficam só inscrição e troca.

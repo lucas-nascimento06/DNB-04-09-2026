@@ -151,7 +151,7 @@ import {
 //     handleBrincadeiraNamoro
 // } from '../command/brincadeiraNamoroHandler.js';
 
-// 🎁 IMPORT — amigo secreto Damas da Night (#insc, #las, #tirar, #amigo)
+// 🎁 IMPORT — amigo secreto Damas da Night (#insc, #las, #tirar, #amigo, #pnatal, #pano, #presente, #aspresentes)
 import {
     handleAmigoSecreto
 } from '../command/amigosecretodamas/index.js';
@@ -445,7 +445,10 @@ export async function handleMessages(sock, message) {
         // ============================================
         // 🎁 AMIGO SECRETO DAMAS DA NIGHT
         // (#insc, #inscrever, #amigo, #desistir, #las, #listaamigosecreto,
-        //  #tirar, #sortear, #asreset, #amigosecreto/#asr, #ascomandos/#asc)
+        //  #tirar, #sortear, #asreset, #amigosecreto/#asr, #ascomandos/#asc,
+        //  #pnatal, #pano, #presente, #aspresentes)
+        // O presente vem como foto/vídeo com o comando no final da legenda:
+        // "content" já traz a legenda, então passa por aqui normalmente.
         // Fica junto das outras brincadeiras, antes dos comandos gerais e da IA.
         // Devolve true só quando a mensagem é de um comando do amigo secreto.
         // ============================================

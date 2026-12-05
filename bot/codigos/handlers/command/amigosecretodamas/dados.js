@@ -1,5 +1,5 @@
 // bot/codigos/handlers/command/amigosecretodamas/dados.js
-// Banco de dados (PostgreSQL / Neon) do Amigo Secreto: participantes, sorteio, data e lista fixada.
+// Banco de dados (PostgreSQL / Neon) do Amigo Secreto: participantes, sorteio, data, presentes e listas fixadas.
 // Cada amigo secreto (natal / anonovo) tem seus próprios dados, separados pela coluna "evento".
 
 import pool from '../../../../../db.js';
@@ -48,7 +48,7 @@ async function criarTabelas() {
         )
     `);
 
-    // mensagem da lista fixada (1 por destino e por evento)
+    // mensagem da lista de inscritos fixada (1 por destino e por evento)
     await pool.query(`
         CREATE TABLE IF NOT EXISTS damas_amigosecreto_lista_fixada (
             destino       TEXT        NOT NULL,
@@ -65,6 +65,29 @@ async function criarTabelas() {
             evento        TEXT        PRIMARY KEY,
             data_sorteio  TIMESTAMPTZ NOT NULL,
             atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
+
+    // presentes enviados (#pnatal / #pano): 1 por pessoa e por evento
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS damas_amigosecreto_presentes (
+            grupo     TEXT        NOT NULL,
+            evento    TEXT        NOT NULL,
+            user_id   TEXT        NOT NULL,
+            texto     TEXT,
+            criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            PRIMARY KEY (grupo, evento, user_id)
+        )
+    `);
+
+    // mensagem da lista de presentes fixada na sala de check-in (1 por destino e por evento)
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS damas_amigosecreto_presentes_msgs (
+            destino       TEXT        NOT NULL,
+            evento        TEXT        NOT NULL,
+            msg_id        TEXT        NOT NULL,
+            atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            PRIMARY KEY (destino, evento)
         )
     `);
 }
@@ -267,7 +290,53 @@ export async function salvarDataSorteio(evento, data) {
     );
 }
 
-// ===================== LISTA FIXADA =====================
+// ===================== PRESENTES (#pnatal / #pano) =====================
+export async function jaEnviouPresente(grupo, evento, userId) {
+    const r = await pool.query(
+        `SELECT 1 FROM damas_amigosecreto_presentes WHERE grupo = $1 AND evento = $2 AND user_id = $3 LIMIT 1`,
+        [grupo, evento, userId]
+    );
+    return r.rowCount > 0;
+}
+
+// true se registrou agora, false se a pessoa já tinha enviado
+export async function registrarPresente(grupo, evento, userId, texto) {
+    const r = await pool.query(
+        `INSERT INTO damas_amigosecreto_presentes (grupo, evento, user_id, texto)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (grupo, evento, user_id) DO NOTHING
+         RETURNING user_id`,
+        [grupo, evento, userId, texto || null]
+    );
+    return r.rowCount > 0;
+}
+
+export async function idsComPresente(grupo, evento) {
+    const r = await pool.query(
+        `SELECT user_id FROM damas_amigosecreto_presentes WHERE grupo = $1 AND evento = $2`,
+        [grupo, evento]
+    );
+    return new Set(r.rows.map((x) => x.user_id));
+}
+
+export async function obterListaPresentes(destino, evento) {
+    const r = await pool.query(
+        `SELECT msg_id FROM damas_amigosecreto_presentes_msgs WHERE destino = $1 AND evento = $2`,
+        [destino, evento]
+    );
+    return r.rows[0]?.msg_id || null;
+}
+
+export async function salvarListaPresentes(destino, evento, msgId) {
+    await pool.query(
+        `INSERT INTO damas_amigosecreto_presentes_msgs (destino, evento, msg_id)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (destino, evento) DO UPDATE SET msg_id = EXCLUDED.msg_id, atualizado_em = NOW()`,
+        [destino, evento, msgId]
+    );
+}
+
+// ===================== LISTA FIXADA (INSCRITOS) =====================
 export async function obterListaFixada(destino, evento) {
     const r = await pool.query(
         `SELECT msg_id FROM damas_amigosecreto_lista_fixada WHERE destino = $1 AND evento = $2`,
@@ -286,10 +355,12 @@ export async function salvarListaFixada(destino, evento, msgId) {
 }
 
 // ===================== LIMPEZA =====================
-// mensagens fixadas deste evento (para o #asreset apagar antes de zerar)
+// mensagens fixadas deste evento (lista de inscritos + lista de presentes), para o #asreset apagar antes de zerar
 export async function listasFixadasDoEvento(evento) {
     const r = await pool.query(
-        `SELECT destino, msg_id FROM damas_amigosecreto_lista_fixada WHERE evento = $1`,
+        `SELECT destino, msg_id FROM damas_amigosecreto_lista_fixada WHERE evento = $1
+         UNION ALL
+         SELECT destino, msg_id FROM damas_amigosecreto_presentes_msgs WHERE evento = $1`,
         [evento]
     );
     return r.rows;
@@ -301,5 +372,7 @@ export async function limparEvento(evento) {
     await pool.query(`DELETE FROM damas_amigosecreto_sorteio WHERE evento = $1`, [evento]);
     await pool.query(`DELETE FROM damas_amigosecreto_participantes WHERE evento = $1`, [evento]);
     await pool.query(`DELETE FROM damas_amigosecreto_lista_fixada WHERE evento = $1`, [evento]);
+    await pool.query(`DELETE FROM damas_amigosecreto_presentes WHERE evento = $1`, [evento]);
+    await pool.query(`DELETE FROM damas_amigosecreto_presentes_msgs WHERE evento = $1`, [evento]);
     await pool.query(`DELETE FROM damas_amigosecreto_config WHERE evento = $1`, [evento]);
 }

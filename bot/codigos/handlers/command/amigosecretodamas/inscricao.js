@@ -1,5 +1,5 @@
 // bot/codigos/handlers/command/amigosecretodamas/inscricao.js
-// #insc | #inscrever [natal|ano] -> inscrição com foto + nome (na lista copiada do #las)
+// #insc | #inscrever [natal|ano] -> inscrição com foto + ficha preenchida (NOME:)
 // #desistir [natal|ano]          -> sai da lista (só antes do sorteio)
 
 import { CONFIG, EVENTOS } from './config.js';
@@ -10,17 +10,13 @@ import {
 } from './dados.js';
 import { atualizarListaFixada } from './listas.js';
 
-// Pega o nome que a pessoa escreveu na linha vazia da lista copiada (ex.: "🎄 08. Maria").
-// Linhas já preenchidas pelo bot têm "zap :" e são ignoradas.
+// Lê o nome que a pessoa escreveu na linha "👤 NOME: Maria" da ficha.
 function extrairNome(texto, pushName, userId) {
     let nome = '';
-    for (const l of String(texto).split('\n')) {
-        if (/zap\s*:/i.test(l)) continue;
-        const m = l.match(/^[^\p{L}\d\n]*\d{1,3}\s*[.)-]\s*(.+)$/u);
-        if (m) nome = m[1];
-    }
+    const m = String(texto).match(/^[^\p{L}\n]*NOME\s*:[ \t]*(.+)$/imu);
+    if (m) nome = m[1];
 
-    // sem lista: aceita só o nome na legenda (ex.: "#insc natal Maria")
+    // sem ficha: aceita só o nome na legenda (ex.: "#insc natal Maria")
     if (!nome) {
         const limpo = String(texto)
             .replace(/#\w+/g, '')
@@ -46,7 +42,7 @@ export async function tratarInscricao(sock, message, from, jid, userId, img, tex
     const ehFoto = !!img && String(img.mimetype || '').startsWith('image');
     if (!ehFoto) {
         return reply(
-            `📸 Para se inscrever no *${ev.nome}*, digite *#las*, copie a lista, escreva seu *nome* na linha vazia e envie junto com uma *foto*.`
+            `📸 Para se inscrever no *${ev.nome}*, digite *#las ${chave === 'anonovo' ? 'ano' : 'natal'}*, copie a ficha, escreva seu *nome* depois de *NOME:* e envie junto com uma *foto*.`
         );
     }
 
@@ -74,7 +70,7 @@ export async function tratarInscricao(sock, message, from, jid, userId, img, tex
         );
     }
 
-    // nome = o que a pessoa escreveu na lista (ou o nome do perfil, se não escreveu)
+    // nome = o que a pessoa escreveu na ficha (ou o nome do perfil, se deixou em branco)
     const nome = extrairNome(texto, message.pushName, userId);
 
     // número "real" (s.whatsapp.net) para o envio no PV, quando o WhatsApp informar
@@ -100,7 +96,7 @@ export async function tratarInscricao(sock, message, from, jid, userId, img, tex
         await reply(`ℹ️ Você já está na lista do *${ev.nome}* ${ev.emoji}. Seus dados e sua foto foram atualizados!`);
     }
 
-    // publica e fixa a lista atualizada
+    // apaga a lista antiga, envia a nova e fixa
     await atualizarListaFixada(sock, from, chave);
 }
 

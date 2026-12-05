@@ -147,10 +147,15 @@ export const CONFIG = {
         // icc/iniciabrincadeiracc = ADM inicia a brincadeira | ebcc/encerrabrincadeiracc = ADM encerra
         'chaoucafe cc cha cafe ajudachaoucafe brincadeirachaoucafe bcc icc iniciabrincadeiracc ebcc encerrabrincadeiracc ' +
         // Amigo Secreto Damas da Night (amigosecretodamas)
-        // insc/inscrever = inscrição (foto + comando) | amigo = o bot manda no PV quem a pessoa tirou
-        // desistir = sai da lista antes do sorteio | amigosecreto/asr = regras | ascomandos/asc = comandos
-        // ADM: las/listaamigosecreto = envia e fixa a lista | tirar/sortear = sorteio | asreset = zera um evento
-        'insc inscrever amigo desistir las listaamigosecreto tirar sortear asreset amigosecreto asr ascomandos asc ' +
+        // las/lasnatal/lasano/lnatal/lano/ln/lan (+ "l" e "las" com espaço: #l natal, #las natal) = qualquer pessoa recebe a ficha de inscrição
+        // insc/inscrever = inscrição (foto + ficha preenchida) | tirar/sortear = cada pessoa faz o seu sorteio (só na data)
+        // amigo = reenvia no PV quem a pessoa tirou | desistir = sai da lista antes do sorteio
+        // amigosecreto/asr = regras | ascomandos/asc = comandos
+        // pnatal/pano = envio do presente (foto ou vídeo + texto, com o comando no final) | presente = comando de presente
+        // ADM: aslista = reenvia e fixa a lista | asdata = define a data do sorteio | asreset = zera um evento
+        // ADM: aspresentes = lista de presentes
+        'insc inscrever amigo desistir las lasnatal lasano lnatal lano ln lan listaamigosecreto aslista asdata ' +
+        'tirar sortear asreset amigosecreto asr ascomandos asc pnatal pano presente aspresentes ' +
         // Desafio do Namoro (ndesafio/nd = ADM, cumpri/cumprir/c = casais, ndstatus/nds = ADM, vd = ADM, dlista/dl = ADM)
         // bnz = ADM, limpa e zera toda a brincadeira do namoro
         'ndesafio nd cumpri cumprir ndstatus nds vd dlista dl bnz')

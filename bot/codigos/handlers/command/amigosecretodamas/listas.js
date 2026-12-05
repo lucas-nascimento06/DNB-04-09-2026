@@ -1,11 +1,9 @@
 // bot/codigos/handlers/command/amigosecretodamas/listas.js
-// Lista de inscritos do amigo secreto.
-//  - #las / #listaamigosecreto (ADM): envia a lista atualizada no grupo onde foi digitado,
-//    FIXA a nova e REMOVE a antiga
+// Ficha e lista do amigo secreto.
+//  - #las / #lasnatal / #lnatal / #ln ... (qualquer pessoa): envia SÓ a ficha de inscrição
 //  - atualizarListaFixada: a cada inscrição/desistência/sorteio, envia a lista nova em
 //    GRUPOS_LISTA_FIXADA, apaga a antiga e fixa a nova
-//  - a lista termina com uma linha vazia numerada + "#insc natal" pronto: a pessoa copia,
-//    escreve o nome na linha vazia e envia com a foto
+//  - #aslista (ADM): força o envio da lista atualizada (apaga a antiga e fixa a nova)
 
 import { listarParticipantes, jaSorteado, obterListaFixada, salvarListaFixada } from './dados.js';
 import { GRUPOS_LISTA_FIXADA, GRUPO_PRINCIPAL, EVENTOS, CONFIG } from './config.js';
@@ -21,6 +19,35 @@ _Amigo Secreto • Damas da Night_`;
 
 const numero = (i) => String(i + 1).padStart(2, '0');
 
+// ===================== FICHA =====================
+function montarFicha(chave) {
+    const ev = EVENTOS[chave];
+    const comandoInsc = `#insc ${chave === 'anonovo' ? 'ano' : 'natal'}`;
+    return `╭══• ೋ•✧๑🎁๑✧•ೋ •══╮
+${ev.emoji} *${ev.nome}* ${ev.emoji}
+*DAMAS DA NIGHT*
+╰══• ೋ•✧๑🎀๑✧•ೋ •══╯
+📸 FOTO:
+👤 NOME:
+⚠️ Preencha com seu nome e envie uma foto junto com este pôster. Não altere nenhuma outra parte da ficha, para que o bot consiga ler os dados e confirmar sua inscrição corretamente.
+${comandoInsc}`;
+}
+
+// Só envia a ficha (sem fixar, sem apagar nada)
+export async function enviarFicha(sock, from, chave) {
+    const ev = EVENTOS[chave];
+
+    if (await jaSorteado(from, chave)) {
+        return sock.sendMessage(from, { text: `🔒 O sorteio do *${ev.nome}* já foi liberado. As inscrições estão encerradas.` });
+    }
+    if (CONFIG.BLOQUEAR_INSCRICAO_APOS_PRAZO && Date.now() > new Date(ev.inscricaoAte).getTime()) {
+        return sock.sendMessage(from, { text: `⏰ O prazo de inscrição do *${ev.nome}* já terminou.` });
+    }
+
+    return sock.sendMessage(from, { text: montarFicha(chave) });
+}
+
+// ===================== LISTA =====================
 async function montarLista(grupoDados, chave, marcar) {
     const ev = EVENTOS[chave];
     const [participantes, sorteado] = await Promise.all([
@@ -40,17 +67,13 @@ async function montarLista(grupoDados, chave, marcar) {
         return `@${userId}`;
     };
 
-    const vazia = `${ev.emoji} ${numero(participantes.length)}. `; // linha para a pessoa escrever o nome
-    const linhas = participantes
-        .map((p, i) => `${ev.emoji} ${numero(i)}. ${p.nome} - zap : ${contato(p.jid, p.userId)}`)
-        .concat(sorteado ? [] : [vazia])
-        .join('\n');
+    const linhas = participantes.length
+        ? participantes.map((p, i) => `${ev.emoji} ${numero(i)}. ${p.nome} - zap : ${contato(p.jid, p.userId)}`).join('\n')
+        : `${ev.emoji} 01. `;
 
-    const comandoInsc = `#insc ${chave === 'anonovo' ? 'ano' : 'natal'}`;
-
-    const situacao = sorteado
-        ? `🔒 *Sorteio liberado!* Digite *#tirar* para descobrir quem você tirou.`
-        : `📝 *Para entrar:* copie esta lista, escreva seu *nome* na linha vazia e envie com sua *foto*.`;
+    const aviso = sorteado
+        ? `\n🔒 *Sorteio liberado!* Digite *#tirar* para descobrir quem você tirou.\n`
+        : '';
 
     const texto =
 `╭══• ೋ•✧๑🎁๑✧•ೋ •══╮
@@ -62,15 +85,13 @@ ${ev.emoji} *${ev.nome}* ${ev.emoji}
 🎅 *Troca dos presentes:* ${formatarData(ev.dataTroca)}
 💰 *Mínimo:* ${CONFIG.DC_MINIMO} DCs
 👥 *Inscritos:* ${participantes.length}
-
-${situacao}
-
+${aviso}
 ╭───────────────╮
 🎁 *INSCRITOS* 🎁
 ╰───────────────╯
 ${linhas}
 
-${RODAPE}${sorteado ? '' : `\n\n${comandoInsc}`}`;
+${RODAPE}`;
 
     return { texto, mentions };
 }
@@ -88,7 +109,7 @@ function enfileirar(chaveFila, fn) {
     return atual;
 }
 
-// #las / #listaamigosecreto: na hora, envia a lista atualizada no grupo onde foi digitado,
+// #aslista (ADM): na hora, envia a lista atualizada no grupo onde foi digitado,
 // apaga a desatualizada e FIXA a nova.
 export function mostrarListaAtualizada(sock, from, chave) {
     return enfileirar(`${from}:${chave}`, () => atualizar(sock, GRUPO_PRINCIPAL, from, chave));

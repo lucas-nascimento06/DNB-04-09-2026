@@ -42,14 +42,50 @@ export function lerMensagem(message, content) {
 
 export const temComando = (texto, cmd) => new RegExp(`(^|\\s)#${cmd}(\\s|$)`, 'i').test(texto);
 
+const semAcentoMin = (texto) =>
+    String(texto || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+
+// Todas as formas de pedir a ficha:
+// #lasnatal  #las natal  #lnatal  #l natal  #ln  (natal)
+// #lasano    #las ano    #lano    #l ano    #lan (ano novo)
+// #las  #l   (sem evento: usa o que estiver ativo, ou pergunta)
+// Retorna { ok: false } ou { ok: true, chave: 'natal' | 'anonovo' | null }
+export function lerComandoFicha(texto) {
+    const t = semAcentoMin(texto);
+
+    let m = t.match(/(?:^|\s)#(?:las|l|listaamigosecreto)\s*(natal|anonovo|ano|xmas|reveillon)(?=\s|$)/);
+    if (m) return { ok: true, chave: ALIASES_EVENTO[m[1]] };
+
+    m = t.match(/(?:^|\s)#(ln|lan)(?=\s|$)/);
+    if (m) return { ok: true, chave: m[1] === 'ln' ? 'natal' : 'anonovo' };
+
+    if (/(?:^|\s)#(?:las|l|listaamigosecreto)(?=\s|$)/.test(t)) return { ok: true, chave: null };
+
+    return { ok: false };
+}
+
+// Comando do presente enviado ao amigo secreto:
+// #pnatal (natal) | #pano (ano novo) | #presente [natal|ano] (sem evento: usa o ativo, ou pergunta)
+// Retorna { ok: false } ou { ok: true, chave: 'natal' | 'anonovo' | null }
+export function lerComandoPresente(texto) {
+    const t = semAcentoMin(texto);
+
+    const m = t.match(/(?:^|\s)#(pnatal|pano)(?=\s|$)/);
+    if (m) return { ok: true, chave: m[1] === 'pnatal' ? 'natal' : 'anonovo' };
+
+    if (/(?:^|\s)#presente(?=\s|$)/.test(t)) return { ok: true, chave: null };
+
+    return { ok: false };
+}
+
 // Descobre qual amigo secreto a pessoa quis dizer (natal / anonovo).
 // Sem palavra de evento: se só um estiver ativo, usa ele; se os dois estiverem, pede para especificar.
 // Retorna { chave } ou { erro }
 export function resolverEvento(texto) {
-    const palavras = String(texto || '')
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
+    const palavras = semAcentoMin(texto)
         .split(/\s+/)
         .map((p) => p.replace(/^#/, ''));
 
