@@ -140,10 +140,16 @@ import {
     handleDesafioMusical
 } from '../command/desafioMusicalHandler.js';
 
-// 💘 IMPORT — brincadeira do namoro (#entrar, #pedido, #aceito)
+// 💘 IMPORT — brincadeira acorrentados (#entrar, #pedido, #aceito)
+
 import {
-    handleBrincadeiraNamoro
-} from '../command/brincadeiraNamoroHandler.js';
+    handleBrincadeiraAcorrentados
+} from '../command/brincadeiraAcorrentadosHandler.js';
+
+// 💘 IMPORT — brincadeira do namoro (#entrar, #pedido, #aceito)
+// import {
+//     handleBrincadeiraNamoro
+// } from '../command/brincadeiraNamoroHandler.js';
 
 // 🍵☕ IMPORT — brincadeira Chá ou Café (#chaoucafe/#cc, #cha, #cafe, #ajudachaoucafe)
 // ⚠️ Ajuste o caminho se a pasta da brincadeira estiver em outro lugar.
@@ -426,7 +432,8 @@ export async function handleMessages(sock, message) {
         // Fica junto do desafio musical, antes dos outros comandos e da IA.
         // ============================================
         if (from.endsWith('@g.us')) {
-            const namoroHandled = await handleBrincadeiraNamoro(sock, message, content, from, OWNER_NUMBERS);
+            // const namoroHandled = await handleBrincadeiraNamoro(sock, message, content, from, OWNER_NUMBERS);
+            const namoroHandled = await handleBrincadeiraAcorrentados(sock, message, content, from, OWNER_NUMBERS);
             if (namoroHandled) return;
         }
 

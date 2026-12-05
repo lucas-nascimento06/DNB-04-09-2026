@@ -137,6 +137,7 @@ export const CONFIG = {
         // manda = ADM, move a pessoa entre solteiras/solteiros (#manda @pessoa solteiras | solteiros)
         'entrar ne pedido np aceito na inscritos ni casais nca namorohomens nh ' +
         'namoromulheres nm namoro nr ncomandos nc listpart lp ficha manda ' +
+        'acorrentados ac acomandos acc ' +
         // Banco Damas (pixHandler.js / bancoHandler.js)
         // #gpix (gera chave) | #pix (envia) | #saldo (#s) | #ricos (#r | #ranking)
         'gpix pix saldo ricos ranking ' +

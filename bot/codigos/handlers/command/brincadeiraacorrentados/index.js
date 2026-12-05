@@ -1,0 +1,90 @@
+// bot/codigos/handlers/command/brincadeiraacorrentados/index.js
+// Roteador da Brincadeira dos Acorrentados.
+// Chame tratarAcorrentados(...) a partir do handler de comandos. Devolve true se tratou a mensagem
+// (aí o handler pode parar), ou false se a mensagem não é dos acorrentados.
+//
+// Comandos:
+//   #entrar | #ne            inscrição (foto/vídeo + #entrar)
+//   #pedido | #np            pedido para ficar acorrentado(a)
+//   #aceito | #na            aceita o pedido
+//   #inscritos | #ni         lista dos participantes e das duplas
+//   #acorrentados | #ac      regras
+//   #acomandos | #acc        comandos
+//   #c | #cumpri | #cumprir  cumpre o desafio ativo
+//   ADM: #ndesafio | #nd, #ndstatus | #nds, #vd [n|todos], #dlista | #dl, #bnz
+
+import { CONFIG, GRUPOS_PERMITIDOS, GRUPO_MODERACAO } from './config.js';
+import { lerMensagem, temComando } from './utils.js';
+import { garantirTabelas } from './dados.js';
+import { tratarEntrar } from './inscricao.js';
+import { tratarPedido, tratarAceito } from './pedidos.js';
+import { mostrarLista, mostrarListaAtualizada } from './listas.js';
+import { mostrarRegras, mostrarComandos } from './regras.js';
+import { tratarDesafio, tratarCumpri, tratarStatusDesafio, tratarVerDesafio } from './desafio.js';
+import { tratarLimpeza } from './limpeza.js';
+import { iniciarVerificadorFim } from './fim.js';
+
+// também pode ser chamado direto na conexão do bot (quando o WhatsApp abrir) para o aviso de fim
+// funcionar mesmo sem ninguém digitar comando
+export { iniciarVerificadorFim as iniciarAcorrentados };
+
+export async function tratarAcorrentados(sock, message, from, jid, userId, content, ownerNumbers = []) {
+    if (!CONFIG.ATIVA) return false;
+    if (!String(from).endsWith('@g.us')) return false;
+
+    const { img, texto, ctx } = lerMensagem(message, content);
+    if (!texto.includes('#')) return false;
+
+    const lower = texto.toLowerCase().trim();
+    const tem = (...cmds) => cmds.some((c) => temComando(texto, c));
+
+    const noPrincipal = GRUPOS_PERMITIDOS.includes(from);
+    const naModeracao = from === GRUPO_MODERACAO;
+    const liberado = !CONFIG.SOMENTE_GRUPOS_PERMITIDOS || noPrincipal;
+
+    // comandos de ADM que também podem ser digitados na salinha de acompanhamento
+    const ehVd = /^#vd(\s|$)/.test(lower);
+    const ehDl = tem('dlista', 'dl');
+    const ehNds = tem('ndstatus', 'nds');
+    const ehBnz = tem('bnz');
+    const adminNaSalinha = ehVd || ehDl || ehNds || ehBnz;
+
+    const ehComando =
+        adminNaSalinha ||
+        tem('entrar', 'ne', 'pedido', 'np', 'aceito', 'na', 'inscritos', 'ni', 'acorrentados', 'ac',
+            'acomandos', 'acc', 'cumpri', 'cumprir', 'c', 'ndesafio', 'nd');
+    if (!ehComando) return false;
+
+    if (!(liberado || (adminNaSalinha && naModeracao))) return false;
+
+    iniciarVerificadorFim(sock);
+
+    try {
+        await garantirTabelas();
+
+        if (ehVd) { await tratarVerDesafio(sock, message, from, jid, userId, ownerNumbers, lower); return true; }
+        if (ehDl) { await mostrarListaAtualizada(sock, message, from); return true; }
+        if (ehNds) { await tratarStatusDesafio(sock, message, from, jid, userId, ownerNumbers); return true; }
+        if (ehBnz) { await tratarLimpeza(sock, message, from, jid, userId, ownerNumbers); return true; }
+
+        // daqui para baixo, só no grupo principal
+        if (!liberado) return false;
+
+        if (tem('entrar', 'ne')) { await tratarEntrar(sock, message, from, jid, userId, img, texto); return true; }
+        if (tem('pedido', 'np')) { await tratarPedido(sock, message, from, jid, userId, texto, ctx); return true; }
+        if (tem('aceito', 'na')) { await tratarAceito(sock, message, from, jid, userId, ctx); return true; }
+        if (tem('inscritos', 'ni')) { await mostrarLista(sock, message, from); return true; }
+        if (tem('acorrentados', 'ac')) { await mostrarRegras(sock, from, message); return true; }
+        if (tem('acomandos', 'acc')) { await mostrarComandos(sock, from, message); return true; }
+        if (tem('ndesafio', 'nd')) { await tratarDesafio(sock, message, from, jid, userId, img, texto, ownerNumbers); return true; }
+        if (tem('cumpri', 'cumprir', 'c')) { await tratarCumpri(sock, message, from, jid, userId, img, texto); return true; }
+    } catch (e) {
+        console.error('[acorrentados] erro ao tratar comando:', e);
+        try {
+            await sock.sendMessage(from, { text: '❌ Ocorreu um erro. Tente novamente em instantes.' }, { quoted: message });
+        } catch { /* ignora */ }
+        return true;
+    }
+
+    return false;
+}
