@@ -48,6 +48,9 @@ async function criarTabelas() {
         )
     `);
 
+    // quando a pessoa usou o #tirar (vazio = ainda não tirou). Vale também para tabela já existente.
+    await pool.query(`ALTER TABLE damas_amigosecreto_sorteio ADD COLUMN IF NOT EXISTS visto_em TIMESTAMPTZ`);
+
     // mensagem da lista de inscritos fixada (1 por destino e por evento)
     await pool.query(`
         CREATE TABLE IF NOT EXISTS damas_amigosecreto_lista_fixada (
@@ -256,6 +259,24 @@ export async function realizarSorteio(grupo, evento) {
     } finally {
         client.release();
     }
+}
+
+// true se a pessoa já usou o #tirar neste evento
+export async function jaTirou(grupo, evento, userId) {
+    const r = await pool.query(
+        `SELECT 1 FROM damas_amigosecreto_sorteio
+         WHERE grupo = $1 AND evento = $2 AND user_id = $3 AND visto_em IS NOT NULL`,
+        [grupo, evento, userId]
+    );
+    return r.rowCount > 0;
+}
+
+export async function marcarTirou(grupo, evento, userId) {
+    await pool.query(
+        `UPDATE damas_amigosecreto_sorteio SET visto_em = NOW()
+         WHERE grupo = $1 AND evento = $2 AND user_id = $3 AND visto_em IS NULL`,
+        [grupo, evento, userId]
+    );
 }
 
 // quem a pessoa tirou (com foto) ou null

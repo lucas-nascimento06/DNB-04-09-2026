@@ -154,3 +154,39 @@ export async function ehAdmin(sock, from, jid, userId, ownerNumbers = []) {
         return false;
     }
 }
+
+// Converte o id do remetente (em grupo costuma ser LID) para o número real (5511...),
+// que é o user_id usado na damas_dc_wallets. Retorna { userId, jidPv }.
+export async function resolverUsuario(sock, from, message, jid) {
+    const soNumero = (v) => String(v || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+    const ehPn = (v) => typeof v === 'string' && v.endsWith('@s.whatsapp.net');
+
+    // 1) o próprio jid já é número real
+    if (ehPn(jid)) return { userId: soNumero(jid), jidPv: jid };
+
+    // 2) o WhatsApp informou o número junto da mensagem
+    const key = message?.key || {};
+    for (const c of [key.participantPn, key.participantAlt]) {
+        if (ehPn(c)) return { userId: soNumero(c), jidPv: c };
+    }
+
+    // 3) procura o participante na lista do grupo (LID -> phoneNumber)
+    try {
+        const meta = await sock.groupMetadata(from);
+        const p = (meta.participants || []).find((x) =>
+            [x.id, x.lid, x.jid].filter(Boolean).some((v) => v === jid)
+        );
+        if (p) {
+            const candidatos = [p.phoneNumber, p.jid, p.id].filter(Boolean);
+            const pn = candidatos.find(ehPn);
+            if (pn) return { userId: soNumero(pn), jidPv: pn };
+            const num = candidatos.find((v) => /^\d{10,15}$/.test(soNumero(v)) && !String(v).endsWith('@lid'));
+            if (num) return { userId: soNumero(num), jidPv: `${soNumero(num)}@s.whatsapp.net` };
+        }
+    } catch (e) {
+        console.error('[amigosecreto] erro ao resolver número real:', e.message);
+    }
+
+    // 4) último recurso: o que veio (provavelmente LID)
+    return { userId: soNumero(jid), jidPv: null };
+}

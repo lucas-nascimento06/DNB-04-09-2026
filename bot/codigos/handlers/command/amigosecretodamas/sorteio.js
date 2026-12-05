@@ -6,7 +6,7 @@ import { CONFIG, EVENTOS } from './config.js';
 import { resolverEvento, ehAdmin, sleep, formatarData, lerDataHora, tag } from './utils.js';
 import {
     buscarParticipante, listarParticipantes, jaSorteado, realizarSorteio,
-    obterDataSorteio, salvarDataSorteio,
+    obterDataSorteio, salvarDataSorteio, jaTirou, marcarTirou,
 } from './dados.js';
 import { atualizarListaFixada } from './listas.js';
 import { atualizarListaPresentes } from './presentes.js';
@@ -42,6 +42,11 @@ export async function tratarSorteio(sock, message, from, jid, userId, texto) {
     emAndamento.add(trava);
 
     try {
+        // ---------- JÁ TIROU? (não repete o suspense) ----------
+        if (await jaTirou(from, chave, userId)) {
+            return await reply('✅ Você já tirou seu amigo secreto! Use #amigo para receber de novo no privado.');
+        }
+
         // ---------- GERA O SORTEIO (só na primeira pessoa que usar) ----------
         let primeiraVez = false;
         if (!(await jaSorteado(from, chave))) {
@@ -71,6 +76,7 @@ export async function tratarSorteio(sock, message, from, jid, userId, texto) {
 
         // ---------- RESULTADO NO PV ----------
         await enviarAmigoNoPv(sock, message, from, jid, userId, chave, eu);
+        await marcarTirou(from, chave, userId);
 
         if (primeiraVez) {
             console.log(`[amigosecreto] sorteio ${chave} gerado por ${userId}`);

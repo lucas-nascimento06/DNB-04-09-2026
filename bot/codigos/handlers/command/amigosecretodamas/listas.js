@@ -20,16 +20,25 @@ _Amigo Secreto • Damas da Night_`;
 const numero = (i) => String(i + 1).padStart(2, '0');
 
 // ===================== FICHA =====================
+// ATENÇÃO: o bot lê o nome pela linha "👤 *SEU NOME*:" e identifica a inscrição pelo "#insc" da última linha.
+// Pode mudar os textos e enfeites, mas mantenha essas duas linhas.
 function montarFicha(chave) {
     const ev = EVENTOS[chave];
     const comandoInsc = `#insc ${chave === 'anonovo' ? 'ano' : 'natal'}`;
-    return `╭══• ೋ•✧๑🎁๑✧•ೋ •══╮
-${ev.emoji} *${ev.nome}* ${ev.emoji}
-*DAMAS DA NIGHT*
-╰══• ೋ•✧๑🎀๑✧•ೋ •══╯
-📸 FOTO:
-👤 NOME:
-⚠️ Preencha com seu nome e envie uma foto junto com este pôster. Não altere nenhuma outra parte da ficha, para que o bot consiga ler os dados e confirmar sua inscrição corretamente.
+    const magia = chave === 'anonovo' ? 'da virada do Ano Novo' : 'do Natal';
+    return `╔═══ೋ•${ev.emoji}•ೋ═══╗
+🎅 *${ev.nome}* 🎅
+🎁 *DAMAS DA NIGHT* 🎁
+╚═══ೋ•${ev.emoji}•ೋ═══╝
+╭━━━ ✨ *FICHA DE INSCRIÇÃO* ✨ ━━━╮
+📸 *SUA FOTO:*
+🖼️ Envie sua foto junto com esta ficha.
+👤 *SEU NOME*:
+╰━━━━━━━━━━━━━━━━━━━━╯
+⚠️ *ATENÇÃO!*
+Preencha seu nome e envie uma foto junto com este pôster.
+🚫 Não altere nenhuma outra parte da ficha, para que o bot consiga identificar seus dados e confirmar sua inscrição corretamente.
+${ev.emoji} Entre na brincadeira e faça parte da magia ${magia}!
 ${comandoInsc}`;
 }
 

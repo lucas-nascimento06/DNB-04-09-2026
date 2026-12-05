@@ -3,17 +3,17 @@
 // #desistir [natal|ano]          -> sai da lista (só antes do sorteio)
 
 import { CONFIG, EVENTOS } from './config.js';
-import { resolverEvento } from './utils.js';
+import { resolverEvento, extractDigits } from './utils.js';
 import {
     obterDCs, baixarFotoBase64, salvarParticipante, jaSorteado,
     buscarParticipante, removerParticipante,
 } from './dados.js';
 import { atualizarListaFixada } from './listas.js';
 
-// Lê o nome que a pessoa escreveu na linha "👤 NOME: Maria" da ficha.
+// Lê o nome que a pessoa escreveu na linha "👤 *SEU NOME*: Maria" (ou "👤 NOME: Maria") da ficha.
 function extrairNome(texto, pushName, userId) {
     let nome = '';
-    const m = String(texto).match(/^[^\p{L}\n]*NOME\s*:[ \t]*(.+)$/imu);
+    const m = String(texto).match(/^[^\n]*\bNOME\b[ \t*_~]*:[ \t*_~]*(.+)$/imu);
     if (m) nome = m[1];
 
     // sem ficha: aceita só o nome na legenda (ex.: "#insc natal Maria")
@@ -42,7 +42,7 @@ export async function tratarInscricao(sock, message, from, jid, userId, img, tex
     const ehFoto = !!img && String(img.mimetype || '').startsWith('image');
     if (!ehFoto) {
         return reply(
-            `📸 Para se inscrever no *${ev.nome}*, digite *#las ${chave === 'anonovo' ? 'ano' : 'natal'}*, copie a ficha, escreva seu *nome* depois de *NOME:* e envie junto com uma *foto*.`
+            `📸 Para se inscrever no *${ev.nome}*, digite *${chave === 'anonovo' ? '#lan' : '#ln'}*, copie a ficha, escreva seu *nome* e envie a ficha junto com uma *foto*. Não altere nada na ficha para o bot poder fazer a leitura e a inscrição corretamente.`
         );
     }
 
@@ -54,8 +54,11 @@ export async function tratarInscricao(sock, message, from, jid, userId, img, tex
         return reply(`⏰ O prazo de inscrição do *${ev.nome}* já terminou.`);
     }
 
-    // DCs: só exige o mínimo (sem limite máximo)
-    const dcs = await obterDCs(userId);
+    // número "real" (s.whatsapp.net) para o PV, já resolvido no index.js
+    const jidPv = message.__jidPv || (jid.endsWith('@s.whatsapp.net') ? jid : null);
+
+    // DCs: testa o número real (userId) e, como reserva, o número do jid original
+    const dcs = await obterDCs(userId, jidPv?.split('@')[0], extractDigits(String(jid || '')));
     log(`DCs = ${dcs}`);
     if (dcs === null) return reply('⚠️ Não consegui verificar seus DCs agora. Avise um ADM.');
     if (dcs < CONFIG.DC_MINIMO) {
@@ -72,12 +75,6 @@ export async function tratarInscricao(sock, message, from, jid, userId, img, tex
 
     // nome = o que a pessoa escreveu na ficha (ou o nome do perfil, se deixou em branco)
     const nome = extrairNome(texto, message.pushName, userId);
-
-    // número "real" (s.whatsapp.net) para o envio no PV, quando o WhatsApp informar
-    const pn = message.key?.participantPn || message.key?.participantAlt || null;
-    const jidPv = pn && pn.endsWith('@s.whatsapp.net')
-        ? pn
-        : (jid.endsWith('@s.whatsapp.net') ? jid : null);
 
     const fotoBase64 = await baixarFotoBase64(message);
     if (!fotoBase64) return reply('⚠️ Não consegui baixar sua foto. Envie de novo.');
