@@ -17,7 +17,7 @@
 import { CONFIG, EVENTOS, GRUPOS_PERMITIDOS } from './config.js';
 import {
     lerMensagem, temComando, resolverEvento, lerComandoFicha, lerComandoPresente,
-    ehAdmin, extractDigits,
+    ehAdmin, extractDigits, resolverUsuario,
 } from './utils.js';
 import { garantirTabelas } from './dados.js';
 import { tratarInscricao, tratarDesistir } from './inscricao.js';
@@ -28,11 +28,11 @@ import { tratarPresente, tratarListaPresentes } from './presentes.js';
 import { mostrarRegras, mostrarComandos } from './regras.js';
 import { tratarLimpeza } from './limpeza.js';
 
-// Entrada para o messageHandler.js (mesma assinatura do handleBrincadeiraAcorrentados).
-// Calcula jid e userId a partir da mensagem e chama o roteador.
-export async function handleAmigoSecreto(sock, message, content, from, ownerNumbers = []) {
-    const jid = message.key?.participant || message.key?.remoteJid;
-    const userId = extractDigits(String(jid || ''));
+// Entrada para o messageHandler.js.
+// Aceita jid/userId opcionais; o número real é resolvido dentro do roteador.
+export async function handleAmigoSecreto(sock, message, content, from, ownerNumbers = [], jid, userId) {
+    jid = jid || message.key?.participant || message.key?.remoteJid;
+    userId = userId || extractDigits(String(jid || ''));
     return tratarAmigoSecreto(sock, message, from, jid, userId, content, ownerNumbers);
 }
 
@@ -56,7 +56,7 @@ export async function tratarAmigoSecreto(sock, message, from, jid, userId, conte
     const ehComandos = tem('ascomandos', 'asc');
     const ehLista = tem('aslista');
     const ehListaPresentes = tem('aspresentes');
-    const ehSorteio = tem('tirar', 'sortear');
+    const ehSorteio = tem('tirar', 'sortear', 'sortearnatal', 'sortearano', 'sortearanonovo', 'tirarnatal', 'tirarano', 'sn', 'sa');
     const ehData = tem('asdata');
     const ehReset = tem('asreset');
 
@@ -69,6 +69,19 @@ export async function tratarAmigoSecreto(sock, message, from, jid, userId, conte
 
     try {
         await garantirTabelas();
+
+        // converte LID -> número real (o mesmo user_id da damas_dc_wallets).
+        // O jid original (LID) continua sendo usado para marcar a pessoa com @.
+        const real = await resolverUsuario(sock, from, message, jid);
+        console.log('[amigosecreto] DEBUG id:', {
+            jid,
+            userIdRecebido: userId,
+            participantPn: message.key?.participantPn,
+            participantAlt: message.key?.participantAlt,
+            resolvido: real,
+        });
+        userId = real.userId || userId;
+        message.__jidPv = real.jidPv || null;
 
         if (ehInsc) { await tratarInscricao(sock, message, from, jid, userId, img, texto); return true; }
 

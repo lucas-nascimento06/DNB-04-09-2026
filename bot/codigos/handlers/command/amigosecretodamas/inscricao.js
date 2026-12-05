@@ -26,7 +26,9 @@ function extrairNome(texto, pushName, userId) {
     }
 
     nome = nome.replace(/[*_~@]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
-    return nome || (pushName || '').trim() || userId;
+
+    // sem nome de verdade (vazio ou só símbolos): devolve '' para a inscrição ser barrada
+    return /\p{L}/u.test(nome) ? nome : '';
 }
 
 export async function tratarInscricao(sock, message, from, jid, userId, img, texto) {
@@ -38,11 +40,24 @@ export async function tratarInscricao(sock, message, from, jid, userId, img, tex
     if (erro) return reply(erro);
     const ev = EVENTOS[chave];
 
-    // foto obrigatória (vídeo não: a foto é guardada para o #tirar)
+    // já inscrito: não atualiza nada, só avisa
+    const jaInscrito = await buscarParticipante(from, chave, userId);
+    if (jaInscrito) {
+        return reply(`ℹ️ Você já está na lista do amigo secreto *${ev.nome}* ${ev.emoji}. Não precisa se inscrever de novo!`);
+    }
+
+    // foto e nome são obrigatórios (vídeo não vale: a foto é guardada para o #tirar)
     const ehFoto = !!img && String(img.mimetype || '').startsWith('image');
-    if (!ehFoto) {
+    const nome = extrairNome(texto, message.pushName, userId);
+
+    if (!ehFoto || !nome) {
+        const faltando = [];
+        if (!ehFoto) faltando.push('📸 a *foto*');
+        if (!nome) faltando.push('👤 o *nome*');
         return reply(
-            `📸 Para se inscrever no *${ev.nome}*, digite *${chave === 'anonovo' ? '#lan' : '#ln'}*, copie a ficha, escreva seu *nome* e envie a ficha junto com uma *foto*. Não altere nada na ficha para o bot poder fazer a leitura e a inscrição corretamente.`
+            `🚫 *INSCRIÇÃO NÃO REALIZADA!*\n\n` +
+            `Faltou preencher: ${faltando.join(' e ')}.\n\n` +
+            `Para se inscrever no *${ev.nome}*, digite *${chave === 'anonovo' ? '#lan' : '#ln'}*, copie a ficha, escreva seu *nome* e envie a ficha junto com uma *foto*. Não altere nada na ficha para o bot poder fazer a leitura e a inscrição corretamente.`
         );
     }
 
@@ -73,25 +88,23 @@ export async function tratarInscricao(sock, message, from, jid, userId, img, tex
         );
     }
 
-    // nome = o que a pessoa escreveu na ficha (ou o nome do perfil, se deixou em branco)
-    const nome = extrairNome(texto, message.pushName, userId);
-
     const fotoBase64 = await baixarFotoBase64(message);
     if (!fotoBase64) return reply('⚠️ Não consegui baixar sua foto. Envie de novo.');
 
     const { novo } = await salvarParticipante(from, chave, { userId, jid, jidPv, nome, fotoBase64 });
-    log(novo ? 'SALVO (novo)' : 'SALVO (atualizado)');
+    log(novo ? 'SALVO (novo)' : 'JÁ EXISTIA (corrida de duas mensagens)');
 
-    if (novo) {
-        await reply(
-            `✅ Inscrição confirmada!\n\n` +
-            `${ev.emoji} *${ev.nome}*\n` +
-            `👤 Nome: *${nome}*\n\n` +
-            `Você foi adicionado(a) na lista do amigo secreto *Damas da Night* 🎁. Boa sorte!`
-        );
-    } else {
-        await reply(`ℹ️ Você já está na lista do *${ev.nome}* ${ev.emoji}. Seus dados e sua foto foram atualizados!`);
+    // duas mensagens quase simultâneas: a segunda só avisa, sem repetir a confirmação
+    if (!novo) {
+        return reply(`ℹ️ Você já está na lista do amigo secreto *${ev.nome}* ${ev.emoji}. Não precisa se inscrever de novo!`);
     }
+
+    await reply(
+        `✅ Inscrição confirmada!\n\n` +
+        `${ev.emoji} *${ev.nome}*\n` +
+        `👤 Nome: *${nome}*\n\n` +
+        `Você foi adicionado(a) na lista do amigo secreto *Damas da Night* 🎁. Boa sorte!`
+    );
 
     // apaga a lista antiga, envia a nova e fixa
     await atualizarListaFixada(sock, from, chave);

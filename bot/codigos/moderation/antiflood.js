@@ -156,6 +156,7 @@ export const CONFIG = {
         // ADM: aspresentes = lista de presentes
         'insc inscrever amigo desistir las lasnatal lasano lnatal lano ln lan listaamigosecreto aslista asdata ' +
         'tirar sortear asreset amigosecreto asr ascomandos asc pnatal pano presente aspresentes ' +
+        'sn sa sortearnatal sortearano sortearanonovo tirarnatal tirarano ' +
         // Desafio do Namoro (ndesafio/nd = ADM, cumpri/cumprir/c = casais, ndstatus/nds = ADM, vd = ADM, dlista/dl = ADM)
         // bnz = ADM, limpa e zera toda a brincadeira do namoro
         'ndesafio nd cumpri cumprir ndstatus nds vd dlista dl bnz')

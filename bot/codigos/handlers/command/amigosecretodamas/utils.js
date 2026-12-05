@@ -84,13 +84,19 @@ export function lerComandoPresente(texto) {
 // Descobre qual amigo secreto a pessoa quis dizer (natal / anonovo).
 // Sem palavra de evento: se só um estiver ativo, usa ele; se os dois estiverem, pede para especificar.
 // Retorna { chave } ou { erro }
-export function resolverEvento(texto) {
-    const palavras = semAcentoMin(texto)
-        .split(/\s+/)
-        .map((p) => p.replace(/^#/, ''));
+// Atalhos do sorteio que já trazem o evento (só valem com o # na frente):
+// #sortearnatal #tirarnatal #sn  (natal)  |  #sortearano #tirarano #sa  (ano novo)
+const ATALHOS_SORTEIO = {
+    sortearnatal: 'natal', tirarnatal: 'natal', sn: 'natal',
+    sortearano: 'anonovo', sortearanonovo: 'anonovo', tirarano: 'anonovo', sa: 'anonovo',
+};
 
-    for (const p of palavras) {
-        const chave = ALIASES_EVENTO[p];
+export function resolverEvento(texto) {
+    const palavras = semAcentoMin(texto).split(/\s+/);
+
+    for (const bruta of palavras) {
+        const p = bruta.replace(/^#/, '');
+        const chave = ALIASES_EVENTO[p] || (bruta.startsWith('#') ? ATALHOS_SORTEIO[p] : undefined);
         if (chave && EVENTOS[chave]) {
             if (!EVENTOS[chave].ativo) return { erro: `🚫 O ${EVENTOS[chave].nome} não está ativo.` };
             return { chave };
@@ -100,10 +106,14 @@ export function resolverEvento(texto) {
     const ativos = Object.values(EVENTOS).filter((e) => e.ativo);
     if (ativos.length === 1) return { chave: ativos[0].chave };
     if (ativos.length === 0) return { erro: '🚫 Nenhum amigo secreto está ativo agora.' };
+
+    // exemplos de acordo com o comando usado
+    const ehSorteio = /(^|\s)#(tirar|sortear)(\s|$)/.test(semAcentoMin(texto));
+    const exemplo = ehSorteio
+        ? `Exemplo: *#sortear natal ou #sn ou #sortearnatal*\n*#sortear ano ou #sa ou #sortearano*`
+        : `Exemplo: *#insc natal* | *#tirar ano*`;
     return {
-        erro:
-            `🎁 Qual amigo secreto? Escreva *natal* ou *ano* junto do comando.\n\n` +
-            `Exemplo: *#insc natal* | *#tirar ano*`,
+        erro: `🎁 Qual amigo secreto? Escreva *natal* ou *ano* junto do comando.\n\n${exemplo}`,
     };
 }
 

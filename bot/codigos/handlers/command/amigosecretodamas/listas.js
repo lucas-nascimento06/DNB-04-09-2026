@@ -30,11 +30,13 @@ function montarFicha(chave) {
 🎅 *${ev.nome}* 🎅
 🎁 *DAMAS DA NIGHT* 🎁
 ╚═══ೋ•${ev.emoji}•ೋ═══╝
-╭━━━ ✨ *FICHA DE INSCRIÇÃO* ✨ ━━━╮
+
+╭━━━ *FICHA DE INSCRIÇÃO* ━━━╮
 📸 *SUA FOTO:*
 🖼️ Envie sua foto junto com esta ficha.
 👤 *SEU NOME*:
 ╰━━━━━━━━━━━━━━━━━━━━╯
+
 ⚠️ *ATENÇÃO!*
 Preencha seu nome e envie uma foto junto com este pôster.
 🚫 Não altere nenhuma outra parte da ficha, para que o bot consiga identificar seus dados e confirmar sua inscrição corretamente.
