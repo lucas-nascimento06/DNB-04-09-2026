@@ -1,7 +1,7 @@
 // confissoesHandler.js - Usuário manda no privado → bot posta no grupo → pede pro usuário apagar a mensagem dele
 import pool from '../../../../db.js';
 
-const GROUP_ID = '120363412511975026@g.us';
+const GROUP_ID = '120363432339775489@g.us';
 
 const CABECALHO =
 `🎭 *CONFISSÃO ANÔNIMA - 📮 correio eletrônico* 💌💕`;
