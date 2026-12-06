@@ -11,6 +11,7 @@ const FICHA =
 ⛓️ 🔐 ⛓️
 🔥 *FICHA DE INSCRIÇÃO* 🔥
 🔒 *BRINCADEIRA DOS ACORRENTADOS* 🔒
+💰 *Você precisa ter no mínimo ${CONFIG.DC_MINIMO} DCs para realizar sua inscrição.*
 ╭━━━━━━━━━━━━━━━━━━╮
 
 📸 *FOTO OU VÍDEO:*
@@ -37,7 +38,6 @@ export function textoRegras() {
 Envie uma *foto ou vídeo* e, na descrição, preencha a ficha acima (Nome).
 ⚠️ *Foto e nome são OBRIGATÓRIOS!* Sem um dos dois, a inscrição não é aceita.
 *No final da descrição, digite o comando #entrar.*
-💰 Atenção: para participar você precisa ter pelo menos ${CONFIG.DC_MINIMO} DCs.
 
 ⛓️ *2. COMO PEDIR PARA FICAR ACORRENTADO(A)*
 
