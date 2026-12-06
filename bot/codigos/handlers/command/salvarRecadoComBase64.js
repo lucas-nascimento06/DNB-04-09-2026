@@ -183,7 +183,7 @@ export async function exemploUso() {
     console.log('\n1️⃣  RECADO SÓ TEXTO:');
     console.log(`
     const recadoId = await salvarRecadoSimples(
-        '5585988776655',
+        '5521988776655',
         'Você é incrível! ❤️',
         '192.168.1.1'
     );
@@ -193,7 +193,7 @@ export async function exemploUso() {
     console.log('\n2️⃣  RECADO COM FOTO:');
     console.log(`
     const recadoId = await salvarRecadoComFoto(
-        '5585988776655',
+        '5521988776655',
         'Olha que linda essa foto! 📸',
         './uploads/foto123.jpg',
         '192.168.1.1'
@@ -204,7 +204,7 @@ export async function exemploUso() {
     console.log('\n3️⃣  RECADO COM ÁUDIO:');
     console.log(`
     const recadoId = await salvarRecadoComAudio(
-        '5585988776655',
+        '5521988776655',
         'Gravei um recado pra você! 🎤',
         './uploads/audio123.mp3',
         '192.168.1.1'
@@ -215,7 +215,7 @@ export async function exemploUso() {
     console.log('\n4️⃣  RECADO COMPLETO:');
     console.log(`
     const recadoId = await salvarRecadoCompletoBase64(
-        '5585988776655',
+        '5521988776655',
         'Olha o que preparei pra você! 💝',
         './uploads/foto123.jpg',
         './uploads/audio123.mp3',

@@ -50,7 +50,7 @@ const EXPLICACAO_FORMAS =
 
 📝🎄 *EXEMPLO:*
 
-5585999999999
+5521999999999
 Sua mensagem aqui 🎁
 
 *------------------------------*
@@ -67,7 +67,7 @@ const AJUDA_MODO_RAPIDO =
 
 Mande só o número na primeira linha e a mensagem logo abaixo:
 
-5585999999999
+5521999999999
 Sua mensagem aqui 🎁
 
 📸 Com foto: envie a foto e coloque isso na *legenda*.`;

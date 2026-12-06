@@ -20,9 +20,9 @@ const BOT_NUMBER = '5511997869449';
 
 /**
  * Remove device suffix (:N) e domínio (@...) do JID, retorna só dígitos.
- * Ex: "5585999123456:5@s.whatsapp.net" → "5585999123456"
- *     "5585999123456@s.whatsapp.net"   → "5585999123456"
- *     "5585999123456"                   → "5585999123456"
+ * Ex: "5521999123456:5@s.whatsapp.net" → "5521999123456"
+ *     "5521999123456@s.whatsapp.net"   → "5521999123456"
+ *     "5521999123456"                   → "5521999123456"
  */
 function extrairNumeroLimpo(rawId) {
   if (!rawId) return null;

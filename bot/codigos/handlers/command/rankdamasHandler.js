@@ -178,7 +178,7 @@ export async function rankdamasHandler(client, message) {
       .map(m => resolverJidLimpo(m));
 
     membrosResolvidos = membros.map(m => ({
-      originalId: m.id,                  // JID completo (ex: 5585...:5@s.whatsapp.net)
+      originalId: m.id,                  // JID completo (ex: 5521...:5@s.whatsapp.net)
       resolvedId: resolverJidLimpo(m),   // ✅ número limpo via resolverJidLimpo
     }));
 

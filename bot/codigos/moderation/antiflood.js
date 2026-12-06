@@ -26,7 +26,7 @@ export const CONFIG = {
     // Números que nunca são punidos (só dígitos, com DDI).
     // Admins do grupo e os OWNER_NUMBERS (passados pelo messageHandler) já são ignorados.
     whitelist: [
-        // '5585999999999',
+        // '5521999999999',
     ],
 
     // Cada regra: se a pessoa mandar MAIS que "max" mensagens desses tipos dentro de "janelaMs", é removida.
@@ -193,7 +193,7 @@ const PERMITIDOS = CONFIG.comandosPermitidos.map(c => c.toLowerCase());
 
 // Regex: prefixo (1-2 chars) + palavra que começa com letra (pode ter só 1 letra, como ".s" ou "!p"),
 // seguida de espaço ou fim do texto.
-// Ex.: "!menu", ".sticker", ".s", "#xyz". Não pega "." sozinho, "$100", "+5585...", "kkk", nem "*negrito*".
+// Ex.: "!menu", ".sticker", ".s", "#xyz". Não pega "." sozinho, "$100", "+5521...", "kkk", nem "*negrito*".
 const escClasse = CONFIG.prefixosBloqueados.map(p => p.replace(/[\\\]\^\-]/g, '\\$&')).join('');
 const REGEX_COMANDO = new RegExp('^([' + escClasse + ']{1,2})([a-zA-Z][a-zA-Z0-9_]*)(?=\\s|$)');
 
