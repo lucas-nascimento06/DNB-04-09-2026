@@ -177,31 +177,29 @@ const replyTag = new ReplyTagHandler();
 const OWNER_NUMBERS = ['555195201826', '5521972337640'];
 const DEBUG_MODE = process.env.DEBUG === 'true';
 
-// 📋 Modelo do poster de confissão (comando #poster)
+// 📋 Modelo da mensagem anônima do amigo secreto (comando #poster)
 const MODELO_POSTER =
-    `🎭 *CONFISSÃO ANÔNIMA* - 📮 *correio eletrônico* 💌💕 #confissao
+`🎁 *MENSAGEM ANÔNIMA DO AMIGO SECRETO* 🤫✨ #msgsecreta
 
-✍️ Escreva uma mensagem para aquela pessoa especial que você gosta e admira no grupo:📜
-
+✍️ Escreva uma mensagem para o seu amigo secreto, sem revelar quem você é:📜
 
 *------------------------------*
 
-💬 *ESCREVA SUA MENSAGEM AQUI:* 
+💬 *ESCREVA SUA MENSAGEM AQUI:*
 
 ....
 
-📲 *WHATSAPP DA PESSOA:* 
+📲 *WHATSAPP DA PESSOA:*
 
 +55...
 
 *------------------------------*
 
-
-ℹ️ *COMO FUNCIONA:* 
+ℹ️ *COMO FUNCIONA:*
 
 ✅ Após preencher o pôster, copie e cole-o no PV do bot.
 
-#damasdanight #confissao #amizade #paquera #romancenoar`;
+#damasdanight #msgsecreta`;
 // ============================================
 // 🏠 IDs DOS GRUPOS
 // ============================================
@@ -820,7 +818,7 @@ export async function handleMessages(sock, message) {
         // 🔀 COMANDOS POR PRIORIDADE
         // ============================================
 
-        // 💌 Confissão anônima — mensagem vinda do PRIVADO
+        // 💌 Mensagem anônima do amigo secreto — vinda do PRIVADO
         if (!from.endsWith('@g.us') && !message.key.fromMe) {
             const confissaoHandled = await confissoesHandler.handlePrivateMessage(
                 sock, message, from, userId, content
