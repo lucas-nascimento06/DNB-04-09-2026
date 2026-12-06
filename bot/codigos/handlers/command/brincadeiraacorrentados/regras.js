@@ -12,9 +12,12 @@ const FICHA =
 🔥 *FICHA DE INSCRIÇÃO* 🔥
 🔒 *BRINCADEIRA DOS ACORRENTADOS* 🔒
 ╭━━━━━━━━━━━━━━━━━━╮
+
 📸 *FOTO OU VÍDEO:*
 ⚠️ Envie junto com a ficha (obrigatório).
-👤 NOME:
+
+👤 *NOME*:
+
 ╰━━━━━━━━━━━━━━━━━━╯
 ⫘⫘⫘⫘⫘⫘⫘⫘⫘⫘
 🔐 *ACORRENTADOS* 🔐
