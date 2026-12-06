@@ -1,7 +1,7 @@
 // bot/codigos/handlers/command/brincadeiraacorrentados/pedidos.js
 // #pedido | #np -> pedido para ficar acorrentado(a) | #aceito | #na -> aceita e acorrenta a dupla
 
-import { extractDigits, lerMensagem, formatarData } from './utils.js';
+import { extractDigits, lerMensagem } from './utils.js';
 import { CONFIG, GRUPO_MODERACAO } from './config.js';
 import { baixarMidia, montarMidia, enviarMidiaComThumb } from './desafio.js';
 import {
@@ -13,7 +13,18 @@ import { atualizarListaFixada } from './listas.js';
 // texto do @ tem que ser igual à parte antes do "@" do jid, senão não vira menção
 const tag = (jid, userId) => `@${jid ? jid.split('@')[0] : userId}`;
 
-const LINHA = '────۶ৎ────≽^• ˕ • ྀི≼⋆ ˚｡⋆୨♡୧⋆ ˚｡⋆';
+// linha decorativa de todas as mensagens da brincadeira (pedido, aceite e registros)
+const LINHA_PEDIDO = '────🔒────≽^• ˕ • ྀི≼⋆ ˚｡⋆୨🔑୧⋆ ˚｡⋆';
+
+// "sexta-feira, 11/12 às 13:58" (horário de Fortaleza)
+function formatarTermino(data) {
+    const d = new Date(data);
+    const tz = 'America/Fortaleza';
+    const dia = d.toLocaleDateString('pt-BR', { weekday: 'long', timeZone: tz });
+    const dm = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: tz });
+    const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: tz });
+    return `${dia}, ${dm} às ${hora}`;
+}
 
 // texto da declaração sem o comando e sem as marcações (@), para saber se tem texto de verdade
 const declaracaoSemComando = (texto) =>
@@ -65,13 +76,17 @@ export async function tratarPedido(sock, message, from, jid, userId, texto, ctx)
     const alvoMarca = alvo.jid || alvoJid;
 
     const resposta = await reply(
-        `⛓️ *UM PEDIDO CHEGOU!* ⛓️\n` +
-        `${LINHA}\n\n` +
-        `🔗 ${tag(alvoMarca, alvo.userId)} 🔗\n\n` +
-        `*${eu.nome}* quer ficar acorrentado(a) com você durante *${CONFIG.DIAS_ACORRENTADOS} dias* vivendo altas aventuras!\n\n` +
-        `*VOCÊ ACEITA?*\n` +
-        `╰┈➤ *Digite* \`\`\`#aceito\`\`\` *para dizer SIM!* ⛓️\n\n` +
-        `${LINHA}`,
+        `╭━━━ 🔒 ⫘⫘⫘ 🔑 ━━━╮\n` +
+        `⛓️🔐 *UM PEDIDO CHEGOU!* 🔐⛓️\n` +
+        `╰━━━ 🔑 ⫘⫘⫘ 🔒 ━━━╯\n\n` +
+        `${LINHA_PEDIDO}\n\n` +
+        `🔗 *${tag(alvoMarca, alvo.userId)}* 🔗\n\n` +
+        `⚡ *${eu.nome}* quer ficar acorrentado(a) com você durante *${CONFIG.DIAS_ACORRENTADOS} DIAS* de muita diversão e aventuras!\n\n` +
+        `${LINHA_PEDIDO}\n\n` +
+        `╭━━━ ⫘⫘⫘ 🔒 ⫘⫘⫘ ━━━╮\n` +
+        `      *VOCÊ ACEITA?*\n` +
+        `╰━━━ ⫘⫘⫘ 🔑 ⫘⫘⫘ ━━━╯\n\n` +
+        `🔑 Digite *#aceito* para aceitar!`,
         [alvoMarca]
     );
 
@@ -82,12 +97,12 @@ export async function tratarPedido(sock, message, from, jid, userId, texto, ctx)
             const jidDe = eu.jid || jid;
 
             const registro =
-                `╭━━━ঌ⛓️໒━━━╮\n` +
+                `╭━━━ 🔒 ⫘⫘⫘ 🔑 ━━━╮\n` +
                 `📝 *REGISTRO DE PEDIDO* 📝\n` +
-                `╰━━━ঌ⛓️໒━━━╯\n\n` +
+                `╰━━━ 🔑 ⫘⫘⫘ 🔒 ━━━╯\n\n` +
                 `🔗 *De:* ${tag(jidDe, userId)}\n` +
                 `🔗 *Para:* ${tag(alvoMarca, alvo.userId)}\n\n` +
-                `${LINHA}\n\n` +
+                `${LINHA_PEDIDO}\n\n` +
                 `💬 *Pedido:*\n`;
 
             const textoPedido = texto
@@ -139,13 +154,16 @@ export async function tratarAceito(sock, message, from, jid, userId, ctx) {
     const pA = await buscarParticipante(from, pedido.de);
     const jidEu = eu.jid || jid;
     const mentions = [pA?.jid, jidEu].filter(Boolean);
-    const fim = formatarData(terminaEm);
+    const fim = formatarTermino(terminaEm);
 
     await reply(
-        `⛓️ *NOVOS ACORRENTADOS!* ⛓️\n\n` +
-        `${tag(pA?.jid, pedido.de)} + ${tag(jidEu, userId)}\n\n` +
-        `Estão acorrentados(as) por *${CONFIG.DIAS_ACORRENTADOS} dias*! Que comecem as aventuras! 🎉\n` +
-        `⏳ Termina em: *${fim}*`,
+        `╭━━━ 🔒 ⫘⫘⫘ 🔑 ━━━╮\n` +
+        `⛓️ *NOVOS ACORRENTADOS!* ⛓️\n` +
+        `╰━━━ 🔑 ⫘⫘⫘ 🔒 ━━━╯\n\n` +
+        `🔗 *${tag(pA?.jid, pedido.de)}* + *${tag(jidEu, userId)}* 🔗\n\n` +
+        `⚡ A conexão foi confirmada! Agora são *${CONFIG.DIAS_ACORRENTADOS} DIAS* acorrentados, com muita diversão, desafios e aventuras! 🎉\n\n` +
+        `⏳ *TÉRMINO:* ${fim}\n\n` +
+        `${LINHA_PEDIDO}`,
         mentions
     );
 
@@ -153,15 +171,16 @@ export async function tratarAceito(sock, message, from, jid, userId, ctx) {
     try {
         await sock.sendMessage(GRUPO_MODERACAO, {
             text:
-                `╭━━━ঌ⛓️໒━━━╮\n` +
+                `╭━━━ 🔒 ⫘⫘⫘ 🔑 ━━━╮\n` +
                 `🎉 *REGISTRO DE PEDIDO ACEITO* 🎉\n` +
-                `╰━━━ঌ⛓️໒━━━╯\n\n` +
-                `🔗 *Aceitou:* ${tag(jidEu, userId)}\n` +
-                `🔗 *Pedido de:* ${tag(pA?.jid, pedido.de)}\n\n` +
-                `${LINHA}\n\n` +
-                `⛓️ *NOVA DUPLA ACORRENTADA!* ⛓️\n` +
-                `*${pA?.nome || pedido.de}* ⛓️ *${eu.nome}*\n` +
-                `⏳ Termina em: *${fim}*`,
+                `╰━━━ 🔑 ⫘⫘⫘ 🔒 ━━━╯\n\n` +
+                `🔗 *ACEITOU:* ${tag(jidEu, userId)}\n` +
+                `🔗 *PEDIDO DE:* ${tag(pA?.jid, pedido.de)}\n\n` +
+                `${LINHA_PEDIDO}\n\n` +
+                `⛓️ *NOVA DUPLA ACORRENTADA!* ⛓️\n\n` +
+                `⚡ ${tag(pA?.jid, pedido.de)} ⛓️ ${tag(jidEu, userId)} ⚡\n\n` +
+                `⏳ *TERMINA EM:* ${fim}\n\n` +
+                `🔐 *${CONFIG.DIAS_ACORRENTADOS} DIAS DE AVENTURAS COMEÇAM AGORA!* 🔐`,
             mentions,
         });
     } catch (e) {
