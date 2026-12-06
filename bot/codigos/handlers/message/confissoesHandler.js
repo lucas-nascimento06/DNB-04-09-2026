@@ -1,5 +1,5 @@
 // confissoesHandler.js - Mensagem anônima do amigo secreto:
-// usuário manda no privado → bot posta no grupo → pede pro usuário apagar a mensagem dele
+// usuário manda no privado (número na 1ª linha + mensagem) → bot posta no grupo → pede pro usuário apagar a mensagem dele
 import pool from '../../../../db.js';
 
 // grupo que recebe as mensagens anônimas
@@ -28,75 +28,74 @@ const contemPalavraBloqueada = (texto) => {
     );
 };
 
-// 📋 Modelo do poster que a pessoa copia, preenche e envia no privado
-const MODELO_POSTER =
+// 📋 Poster enviado quando alguém manda "#poster" no grupo
+const EXPLICACAO_FORMAS =
 `🎄🎁 *MENSAGEM ANÔNIMA DO AMIGO SECRETO* 🎅🤫✨
 
-🎄✍️ Escreva uma mensagem para o seu amigo secreto, sem revelar quem você é: 📜❄️
+🎄✍️ Mande uma mensagem para o seu amigo secreto, sem revelar quem você é! 📜❄️
 
 *------------------------------*
 
-💬🎁 *ESCREVA SUA MENSAGEM AQUI:*
+⚡🎁 *COMO FAZER:*
 
-....
-
-📲🎅 *WHATSAPP DA PESSOA:*
-
-+55...
+1️⃣🎅 Chame o bot no *PV*
+2️⃣📲 Na *primeira linha*, escreva só o *número* da pessoa
+3️⃣💬 Logo abaixo, escreva a sua *mensagem*
 
 *------------------------------*
 
-ℹ️⛄ *COMO FUNCIONA:*
+📝🎄 *EXEMPLO:*
 
-✅🎄 Após preencher o pôster, copie e cole-o no PV do bot.
+5585999999999
+Sua mensagem aqui 🎁
+
+*------------------------------*
+
+🤫⛄ O bot posta no grupo *sem mostrar o seu nome*!
+
+🗑️🎁 Depois, é só *apagar* a sua mensagem no PV.
 
 🎁 #damasdanight #msgsecreta 🎄`;
 
-// ignora os "...." e o "+55..." do modelo
-const ehPlaceholder = (linha) => {
-    const l = linha.trim();
-    return /^[.…]+$/.test(l) || l === '+55...';
-};
+// 📝 Ajuda quando o usuário manda só o número, sem mensagem
+const AJUDA_MODO_RAPIDO =
+`⚡ *Como enviar:*
 
-const ehMarcadorMensagem = (linha) => normalizar(linha).includes('escreva sua mensagem aqui');
-const ehMarcadorTelefone = (linha) => normalizar(linha).includes('whatsapp da pessoa');
-const ehSeparador = (linha) => /^\*-{5,}\*$/.test(linha.trim());
+Mande só o número na primeira linha e a mensagem logo abaixo:
 
-// Procura um número de telefone no texto (qualquer formato comum)
+5585999999999
+Sua mensagem aqui 🎁`;
+
+// Procura um número de telefone no texto.
+// Aceita com ou sem +55, com ou sem espaços/parênteses/traço, ou só DDD + número.
 function extrairNumero(texto) {
     const candidatos = texto.match(/\+?[\d][\d\s().-]{7,}\d/g) || [];
 
     for (const candidato of candidatos) {
-        let numero = candidato.replace(/\D/g, '');
+        let numero = candidato.replace(/\D/g, '').replace(/^0+/, '');
         if (numero.length === 10 || numero.length === 11) numero = '55' + numero;
-        if (numero.length >= 12 && numero.length <= 13) return numero;
+        if (numero.length >= 12 && numero.length <= 13 && numero.startsWith('55')) return numero;
     }
     return null;
 }
 
-// A mensagem fica entre "ESCREVA SUA MENSAGEM AQUI:" e "WHATSAPP DA PESSOA:";
-// o número vem depois do segundo marcador.
-function parsearMensagem(content) {
-    const linhas = content.split('\n');
+// ⚡ 1ª linha = só o número, o resto = mensagem.
+// Retorna null se a 1ª linha não for um número.
+function parsearModoRapido(content) {
+    const linhas = content.trim().split('\n');
+    const primeira = linhas[0].trim();
 
-    const idxMsg = linhas.findIndex(ehMarcadorMensagem);
-    const idxTel = linhas.findIndex(ehMarcadorTelefone);
+    // a linha inteira precisa parecer um telefone (não só conter um)
+    if (!/^\+?\d[\d\s().-]{7,}\d$/.test(primeira)) return null;
 
-    if (idxMsg === -1 || idxTel === -1 || idxTel <= idxMsg) {
-        return { numero: null, mensagem: '' };
-    }
+    const numero = extrairNumero(primeira);
+    if (!numero) return null;
 
     const mensagem = linhas
-        .slice(idxMsg + 1, idxTel)
-        .filter(l => !ehPlaceholder(l) && !ehSeparador(l))
+        .slice(1)
         .join('\n')
         .replace(/\n{3,}/g, '\n\n')
         .trim();
-
-    let idxFimTel = linhas.findIndex((l, i) => i > idxTel && ehSeparador(l));
-    if (idxFimTel === -1) idxFimTel = linhas.length;
-
-    const numero = extrairNumero(linhas.slice(idxTel + 1, idxFimTel).join('\n'));
 
     return { numero, mensagem };
 }
@@ -123,12 +122,12 @@ class ConfissoesHandler {
         }
     }
 
-    // 📮 Mensagem vinda do GRUPO: responde ao "#poster" com o modelo
+    // 📮 Mensagem vinda do GRUPO: responde ao "#poster" com o passo a passo
     async handleGroupMessage(sock, message, from, userId, content) {
         if (content.trim().toLowerCase() !== '#poster') return false;
 
         try {
-            await sock.sendMessage(from, { text: MODELO_POSTER });
+            await sock.sendMessage(from, { text: EXPLICACAO_FORMAS });
             return true;
         } catch (error) {
             console.error('❌ Erro ao enviar poster:', error);
@@ -136,53 +135,57 @@ class ConfissoesHandler {
         }
     }
 
-    // 💌 Mensagem vinda do PRIVADO: processa o poster e publica sem o nome
+    // 💌 Mensagem vinda do PRIVADO: número na 1ª linha + mensagem embaixo
     async handlePrivateMessage(sock, message, from, userId, content) {
-        if (!/mensagem anônima do amigo secreto[\s\S]*#msgsecreta/i.test(content)) return false;
-
         try {
-            const { numero, mensagem } = parsearMensagem(content);
+            const rapido = parsearModoRapido(content);
+            if (!rapido) return false;
 
-            if (!mensagem) {
+            if (!rapido.mensagem) {
                 await sock.sendMessage(from, {
-                    text: '❌ *Preencha o poster abaixo e reenvie:*\n\n' + MODELO_POSTER
+                    text: '❌ *Faltou a mensagem!*\n\n' + AJUDA_MODO_RAPIDO
                 });
                 return true;
             }
 
-            if (contemPalavraBloqueada(mensagem).length) {
-                await sock.sendMessage(from, {
-                    text: '🚫 *Mensagem rejeitada!*\n\nEla contém palavras que não são permitidas. 😔\n\n' +
-                          '✏️ *Reescreva* sem palavrões ou ofensas e tente novamente! 💌'
-                });
-                return true;
-            }
-
-            const mentions = numero ? [`${numero}@s.whatsapp.net`] : [];
-            const { rows } = await pool.query(
-                'INSERT INTO confissoes (user_id, content) VALUES ($1, $2) RETURNING id',
-                [userId, mensagem]
-            );
-
-            await sock.sendMessage(GROUP_ID, { text: montarTextoGrupo(mensagem, numero), mentions });
-            await pool.query('DELETE FROM confissoes WHERE id = $1', [rows[0].id]);
-
-            await sock.sendMessage(from, { text: '✅ *Mensagem enviada anonimamente!* 🤫💌' });
-
-            await sock.sendMessage(from, {
-                text: '🗑️ *Apague sua mensagem aqui:*\n\n' +
-                      'Eu não consigo apagar a mensagem que você me enviou.\n\n' +
-                      '👉 Segure a mensagem → *Apagar*'
-            });
-
-            console.log('✅ Mensagem anônima postada no grupo');
-            return true;
+            return await this.publicar(sock, from, userId, rapido.numero, rapido.mensagem);
 
         } catch (error) {
             console.error('❌ Erro ao processar mensagem anônima:', error);
             await sock.sendMessage(from, { text: '❌ Erro ao enviar sua mensagem. Tente novamente!' });
             return false;
         }
+    }
+
+    // 🚀 Valida, posta no grupo e orienta o usuário a apagar a própria mensagem
+    async publicar(sock, from, userId, numero, mensagem) {
+        if (contemPalavraBloqueada(mensagem).length) {
+            await sock.sendMessage(from, {
+                text: '🚫 *Mensagem rejeitada!*\n\nEla contém palavras que não são permitidas. 😔\n\n' +
+                      '✏️ *Reescreva* sem palavrões ou ofensas e tente novamente! 💌'
+            });
+            return true;
+        }
+
+        const mentions = numero ? [`${numero}@s.whatsapp.net`] : [];
+        const { rows } = await pool.query(
+            'INSERT INTO confissoes (user_id, content) VALUES ($1, $2) RETURNING id',
+            [userId, mensagem]
+        );
+
+        await sock.sendMessage(GROUP_ID, { text: montarTextoGrupo(mensagem, numero), mentions });
+        await pool.query('DELETE FROM confissoes WHERE id = $1', [rows[0].id]);
+
+        await sock.sendMessage(from, { text: '✅ *Mensagem enviada anonimamente!* 🤫💌' });
+
+        await sock.sendMessage(from, {
+            text: '🗑️ *Apague sua mensagem aqui:*\n\n' +
+                  'Eu não consigo apagar a mensagem que você me enviou.\n\n' +
+                  '👉 Segure a mensagem → *Apagar*'
+        });
+
+        console.log('✅ Mensagem anônima postada no grupo');
+        return true;
     }
 }
 
