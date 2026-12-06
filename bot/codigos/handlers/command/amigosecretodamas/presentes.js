@@ -32,7 +32,7 @@ const limparComando = (texto) =>
         .replace(/[ \t]+\n/g, '\n')
         .trim();
 
-// ===================== #pnatal | #pano =====================
+// ==================== #pnatal | #pano ====================
 export async function tratarPresente(sock, message, from, jid, userId, img, texto, ctx, chaveCmd) {
     const reply = (t, mentions = []) => sock.sendMessage(from, { text: t, mentions }, { quoted: message });
 
