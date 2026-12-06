@@ -12,7 +12,7 @@
 //   #acorrentados | #ac      regras
 //   #acomandos | #acc        comandos
 //   #c | #cumpri | #cumprir  cumpre o desafio ativo
-//   ADM: #ndesafio | #nd, #ndstatus | #nds, #vd [n|todos], #dlista | #dl, #fotos | #nf, #bnz
+//   ADM: #ndesafio | #nd, #ndstatus | #nds, #vd [n|todos], #dlista | #dl, #bnz
 
 import { CONFIG, GRUPOS_PERMITIDOS, GRUPO_MODERACAO } from './config.js';
 import { lerMensagem, temComando } from './utils.js';
@@ -20,7 +20,6 @@ import { garantirTabelas } from './dados.js';
 import { tratarEntrar } from './inscricao.js';
 import { tratarPedido, tratarAceito } from './pedidos.js';
 import { mostrarLista, mostrarListaAtualizada } from './listas.js';
-import { tratarFotos } from './fotos.js';
 import { mostrarRegras, mostrarComandos, mostrarFicha } from './regras.js';
 import { tratarDesafio, tratarCumpri, tratarStatusDesafio, tratarVerDesafio } from './desafio.js';
 import { tratarLimpeza } from './limpeza.js';
@@ -56,8 +55,7 @@ export async function tratarAcorrentados(sock, message, from, jid, userId, conte
     const ehDl = tem('dlista', 'dl');
     const ehNds = tem('ndstatus', 'nds');
     const ehBnz = tem('bnz');
-    const ehFotos = tem('fotos', 'nf');
-    const adminNaSalinha = ehVd || ehDl || ehNds || ehBnz || ehFotos;
+    const adminNaSalinha = ehVd || ehDl || ehNds || ehBnz;
 
     const ehComando =
         adminNaSalinha ||
@@ -76,7 +74,6 @@ export async function tratarAcorrentados(sock, message, from, jid, userId, conte
         if (ehDl) { await mostrarListaAtualizada(sock, message, from); return true; }
         if (ehNds) { await tratarStatusDesafio(sock, message, from, jid, userId, ownerNumbers); return true; }
         if (ehBnz) { await tratarLimpeza(sock, message, from, jid, userId, ownerNumbers); return true; }
-        if (ehFotos) { await tratarFotos(sock, message, from, jid, userId, ownerNumbers); return true; }
 
         // daqui para baixo, só no grupo principal
         if (!liberado) return false;
