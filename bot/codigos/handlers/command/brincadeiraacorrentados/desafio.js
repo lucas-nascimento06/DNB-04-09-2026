@@ -6,7 +6,9 @@
 //  - #vd (ADM)               -> status do desafio ativo | #vd 2 -> desafio 2 | #vd todos -> resumo geral
 //
 // As listas de status dos desafios ANTIGOS ficam na salinha como histórico (desafixadas e marcadas como encerradas).
-// Imagens dos desafios: pasta ./imagens/ (desafio1.jpg ... desafio6.jpg). Se o ADM mandar mídia própria, ela tem prioridade.
+// Imagens dos desafios: pasta ./imagens/. Aceita nomes como:
+//   desafio1.jpg | Desafio_1_Acorrentados.png | Desafio 01.png | desafio-2-qualquer-coisa.webp
+// Se o ADM mandar mídia própria, ela tem prioridade.
 
 import fs from 'fs';
 import os from 'os';
@@ -30,11 +32,14 @@ const NUMERO_NO_RODAPE = false;          // true = acrescenta "_🎯 Desafio N_"
 
 const PASTA_IMAGENS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'imagens');
 
-// imagem do desafio N (desafio1.jpg, Desafio1.JPG, desafio01.png...) ou null
+// "Desafio" + separador opcional (espaço, _ ou -) + número + (separador + qualquer texto) opcional + extensão
+const REGEX_IMAGEM_DESAFIO = /^desafio[\s_-]*0*(\d+)(?:[\s_-].*)?\.(jpe?g|png|webp)$/i;
+
+// imagem do desafio N (desafio1.jpg, Desafio_1_Acorrentados.png, desafio01.png...) ou null
 function imagemDoDesafio(numero) {
     try {
         const arquivo = fs.readdirSync(PASTA_IMAGENS).find((f) => {
-            const m = f.match(/^desafio\s*0*(\d+)\.(jpe?g|png|webp)$/i);
+            const m = f.match(REGEX_IMAGEM_DESAFIO);
             return m && Number(m[1]) === numero;
         });
         if (arquivo) return fs.readFileSync(path.join(PASTA_IMAGENS, arquivo));

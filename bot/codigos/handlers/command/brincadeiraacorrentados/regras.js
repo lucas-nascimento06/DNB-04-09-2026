@@ -1,21 +1,39 @@
 // bot/codigos/handlers/command/brincadeiraacorrentados/regras.js
-// #acorrentados | #ac -> regras | #acomandos | #acc -> comandos
+// #acorrentados | #ac -> regras | #acomandos | #acc -> comandos | #ficha -> ficha de inscrição pronta para copiar
 
 import { CONFIG } from './config.js';
 
-const CABECALHO =
-`╔═════ஜ۩۞۩ஜ════╗
-👏🍻 *DﾑMﾑS 💃🔥 Dﾑ NIGӇԵ*💃🎶🍾🍸
-╚═════ஜ۩۞۩ஜ════╝`;
+// Atenção: o bot lê a linha NOME. Não troque esse nome.
+const FICHA =
+`╭━━━ 🔒 ⫘⫘⫘ 🔑 ━━━╮
+👏🍻 *DﾑMﾑS* 💃🔥 *Dﾑ* *NIGӇԵ* 🍾🍸
+╰━━━ 🔑 ⫘⫘⫘ 🔒 ━━━╯
+⛓️ 🔐 ⛓️
+🔥 *FICHA DE INSCRIÇÃO* 🔥
+🔒 *BRINCADEIRA DOS ACORRENTADOS* 🔒
+╭━━━━━━━━━━━━━━━━━━╮
+📸 *FOTO OU VÍDEO:*
+⚠️ Envie junto com a ficha (obrigatório).
+👤 NOME:
+╰━━━━━━━━━━━━━━━━━━╯
+⫘⫘⫘⫘⫘⫘⫘⫘⫘⫘
+🔐 *ACORRENTADOS* 🔐
+⫘⫘⫘⫘⫘⫘⫘⫘⫘⫘
+#Entrar 🔑
+#DamasDaNight ✨`;
 
 export function textoRegras() {
-    return `${CABECALHO}
+    return `${FICHA}
+
+━━━━━━━━━━━━━━━━
 
 ⛓️ *BRINCADEIRA DOS ACORRENTADOS* ⛓️
 
 📸 *1. COMO SE INSCREVER*
 
-Envie uma *foto ou vídeo* e, na descrição, digite apenas o comando *#entrar*.
+Envie uma *foto ou vídeo* e, na descrição, preencha a ficha acima (Nome).
+⚠️ *Foto e nome são OBRIGATÓRIOS!* Sem um dos dois, a inscrição não é aceita.
+*No final da descrição, digite o comando #entrar.*
 💰 Atenção: para participar você precisa ter pelo menos ${CONFIG.DC_MINIMO} DCs.
 
 ⛓️ *2. COMO PEDIR PARA FICAR ACORRENTADO(A)*
@@ -47,11 +65,12 @@ Durante a brincadeira, o ADM posta desafios. Cada pessoa da dupla envia uma foto
 
 📌 *RESUMINDO*
 
-📸 Para se inscrever: foto + #entrar
+📸 Para se inscrever: foto + ficha + #entrar
 ⛓️ Para pedir alguém: pedido + @pessoa + #pedido
 💖 Para aceitar: #aceito
 🎯 Para cumprir o desafio: foto/vídeo + texto + #c
-📋 Para ver a lista: #inscritos`;
+📋 Para ver a lista: #inscritos
+📝 Para pegar a ficha: #ficha`;
 }
 
 export async function mostrarRegras(sock, from, message) {
@@ -61,7 +80,8 @@ export async function mostrarRegras(sock, from, message) {
 export function textoComandos() {
     return `⛓️ *COMANDOS DOS ACORRENTADOS* ⛓️
 
-📸 *#entrar* (ou *#ne*) — se inscrever (foto/vídeo + #entrar | mín. ${CONFIG.DC_MINIMO} DCs)
+📝 *#ficha* — receber a ficha de inscrição pronta para copiar
+📸 *#entrar* (ou *#ne*) — se inscrever (foto/vídeo + ficha + #entrar | mín. ${CONFIG.DC_MINIMO} DCs)
 ⛓️ *#pedido* (ou *#np*) — pedir para ficar acorrentado(a) (foto/vídeo + texto + @pessoa)
 💖 *#aceito* (ou *#na*) — aceitar um pedido
 🎯 *#c* (ou *#cumpri*) — cumprir o desafio (foto/vídeo + texto)
@@ -74,4 +94,13 @@ export function textoComandos() {
 
 export async function mostrarComandos(sock, from, message) {
     await sock.sendMessage(from, { text: textoComandos() }, { quoted: message });
+}
+
+// ===================== FICHA (comando #ficha) =====================
+export function textoFicha() {
+    return FICHA;
+}
+
+export async function mostrarFicha(sock, from, message) {
+    await sock.sendMessage(from, { text: textoFicha() }, { quoted: message });
 }

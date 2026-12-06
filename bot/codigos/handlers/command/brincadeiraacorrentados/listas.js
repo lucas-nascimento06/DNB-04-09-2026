@@ -13,20 +13,26 @@ import { formatarData } from './utils.js';
 const MARCAR_NA_FIXADA = true;         // true = marca todos com @ (notifica o grupo inteiro)
 const DURACAO_FIXO = 7 * 24 * 60 * 60; // segundos (86400 = 24h | 604800 = 7 dias | 2592000 = 30 dias)
 const ESPERA_LISTA_MS = 3000;          // várias mudanças seguidas geram UMA lista só, 3s depois da última
+const LINHAS_VAZIAS = 3;               // quantas linhas numeradas vazias aparecem quando a seção não tem ninguém
 
-const CORACAO_INSCRITOS = '❤️';
-const CORACAO_DUPLAS = '💘';
-
-const RODAPE =
-`⛓️ ━━━━ ♡ ━━━━ ⛓️
-_Brincadeira dos Acorrentados • Damas da Night_`;
+const ICONE_INSCRITOS = '🌟';
+const ICONE_DUPLAS = '⚡';
 
 const CABECALHO =
-`╭══• ೋ•✧๑⛓️๑✧•ೋ •══╮
-⛓️ *ACORRENTADOS(A) DAMAS DA NIGHT* ⛓️
-╰══• ೋ•✧๑🔗๑✧•ೋ •══╯
+`╔═══⫘⫘⫘⫘⫘⫘⫘═══╗
+🔐⚡ *ACORRENTADOS(AS)* ⚡🔐
+👏🍻 *DﾑMﾑS* 💃🔥 *Dﾑ* *NIGӇԵ* 💃🎶🍾🍸
+╚═══⫘⫘⫘⫘⫘⫘⫘═══╝
 
-📝 *LISTA DOS PARTICIPANTES*`;
+🔑✨ *LISTA DOS PARTICIPANTES* ✨🔑`;
+
+const RODAPE =
+`🔑 ⫘⫘⫘⫘⫘⫘ 🔐
+
+💥 *QUEM SERÁ ACORRENTADO?* 💥
+🔒 *A BRINCADEIRA VAI COMEÇAR!* 🔒
+
+👏🍻 *DﾑMﾑS* 💃🔥 *Dﾑ* *NIGӇԵ* 💃🎶🍾🍸`;
 
 const numero = (i) => String(i + 1).padStart(2, '0');
 
@@ -48,10 +54,13 @@ async function montarLista(grupoDados, marcar) {
         return `@${userId}`;
     };
 
-    const numerar = (linhas, coracao) =>
-        linhas.length
-            ? linhas.map((l, i) => `${coracao} ${numero(i)}. ${l}`).join('\n')
-            : `${coracao} 01.`;
+    // seção vazia mostra linhas numeradas em branco (01., 02., 03.)
+    const numerar = (linhas, icone) => {
+        if (!linhas.length) {
+            return Array.from({ length: LINHAS_VAZIAS }, (_, i) => `${icone} ${numero(i)}.`).join('\n');
+        }
+        return linhas.map((l, i) => `${icone} ${numero(i)}. ${l}`).join('\n');
+    };
 
     const inscritos = participantes
         .filter((p) => !p.emDupla)
@@ -67,15 +76,15 @@ async function montarLista(grupoDados, marcar) {
     const texto =
 `${CABECALHO}
 
-╭───────────────╮
-🔓 *INSCRITOS* 🔓
-╰───────────────╯
-${numerar(inscritos, CORACAO_INSCRITOS)}
+╭━━━ 🔓 INSCRIÇÕES 🔓 ━━━╮
+${numerar(inscritos, ICONE_INSCRITOS)}
+╰━━━━━━━━━━━━━━━━━━╯
 
-╭───────────────╮
-⛓️ *DUPLAS ACORRENTADAS* ⛓️
-╰───────────────╯
-${numerar(acorrentados, CORACAO_DUPLAS)}
+⛓️🔒 *DUPLAS ACORRENTADAS* 🔒⛓️
+
+╭━━━ 🔗 DUPLAS 🔗 ━━━╮
+${numerar(acorrentados, ICONE_DUPLAS)}
+╰━━━━━━━━━━━━━━━━━━╯
 
 ${RODAPE}`;
 
