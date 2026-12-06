@@ -2,12 +2,12 @@
 // #amigo [natal|ano] -> reenvia no PV quem você tirou (depois do seu #tirar)
 // enviarAmigoNoPv    -> usado também pelo #tirar
 
-import { EVENTOS } from './config.js';
 import { resolverEvento, formatarData, tag } from './utils.js';
-import { buscarParticipante, buscarAmigo, jaSorteado } from './dados.js';
+import { buscarParticipante, buscarAmigo, jaSorteado, obterEvento, garantirTabelas } from './dados.js';
 
 export async function enviarAmigoNoPv(sock, message, from, jid, userId, chave, eu) {
-    const ev = EVENTOS[chave];
+    await garantirTabelas();
+    const ev = await obterEvento(chave); // datas do banco (config.js só como reserva)
     const reply = (t, mentions = []) => sock.sendMessage(from, { text: t, mentions }, { quoted: message });
 
     const amigo = await buscarAmigo(from, chave, userId);
@@ -23,7 +23,8 @@ export async function enviarAmigoNoPv(sock, message, from, jid, userId, chave, e
         `👤 ${tag(amigoJid, amigo.userId)}\n` +
         (amigo.jidPv ? `📱 wa.me/${amigo.jidPv.split('@')[0]}\n` : '') +
         `\n🎅 Troca dos presentes: *${formatarData(ev.dataTroca)}*\n\n` +
-        `Shhh... não conte para ninguém! 👀❤️`;
+        `🤫✨ *Segredo guardado a sete chaves!*\n` +
+        `Não conte pra ninguém e capriche no presente! 🎁❤️`;
 
     // tenta primeiro o número "real", depois o id do grupo; só envia para ids da própria pessoa
     const destinos = [...new Set([eu.jidPv, eu.jid, jid].filter(Boolean))];
@@ -68,7 +69,9 @@ export async function tratarAmigo(sock, message, from, jid, userId, texto) {
 
     const { chave, erro } = resolverEvento(texto);
     if (erro) return reply(erro);
-    const ev = EVENTOS[chave];
+
+    await garantirTabelas();
+    const ev = await obterEvento(chave);
 
     const eu = await buscarParticipante(from, chave, userId);
     if (!eu) return reply(`🤔 Você não está inscrito(a) no *${ev.nome}*.`);

@@ -5,7 +5,14 @@
 //    GRUPOS_LISTA_FIXADA, apaga a antiga e fixa a nova
 //  - #aslista (ADM): força o envio da lista atualizada (apaga a antiga e fixa a nova)
 
-import { listarParticipantes, jaSorteado, obterListaFixada, salvarListaFixada } from './dados.js';
+import {
+    listarParticipantes,
+    jaSorteado,
+    obterListaFixada,
+    salvarListaFixada,
+    obterEvento,
+    garantirTabelas,
+} from './dados.js';
 import { GRUPOS_LISTA_FIXADA, GRUPO_PRINCIPAL, EVENTOS, CONFIG } from './config.js';
 import { formatarData } from './utils.js';
 
@@ -46,7 +53,8 @@ ${comandoInsc}`;
 
 // Só envia a ficha (sem fixar, sem apagar nada)
 export async function enviarFicha(sock, from, chave) {
-    const ev = EVENTOS[chave];
+    await garantirTabelas();
+    const ev = await obterEvento(chave);
 
     if (await jaSorteado(from, chave)) {
         return sock.sendMessage(from, { text: `🔒 O sorteio do *${ev.nome}* já foi liberado. As inscrições estão encerradas.` });
@@ -60,7 +68,8 @@ export async function enviarFicha(sock, from, chave) {
 
 // ===================== LISTA =====================
 async function montarLista(grupoDados, chave, marcar) {
-    const ev = EVENTOS[chave];
+    await garantirTabelas();
+    const ev = await obterEvento(chave);
     const [participantes, sorteado] = await Promise.all([
         listarParticipantes(grupoDados, chave),
         jaSorteado(grupoDados, chave),
@@ -141,6 +150,8 @@ export function atualizarListaFixada(sock, grupoDados, chave) {
 }
 
 async function atualizar(sock, grupoDados, destino, chave) {
+    await garantirTabelas();
+
     // 1) remove a lista antiga do destino (desafixa e apaga)
     const antigoId = await obterListaFixada(destino, chave);
     if (antigoId) {

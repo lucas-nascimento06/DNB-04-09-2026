@@ -2,12 +2,12 @@
 // Configurações do Amigo Secreto Damas da Night (Natal e Ano Novo)
 
 // grupo onde as inscrições e o sorteio acontecem (troque se for outro grupo)
-export const GRUPO_PRINCIPAL = '120363432845931429@g.us';
+export const GRUPO_PRINCIPAL = '120363432339775489@g.us';
 
 // grupo de acompanhamento "check-in de natal": recebe a lista de inscritos fixada, os presentes
 // enviados (#pnatal) e a lista de presentes (enviaram / pendentes).
 // COLOQUE AQUI O ID DO GRUPO (termina em @g.us). Vazio = não envia nada para lá.
-export const GRUPO_CHECKIN = '120363415043278239@g.us';
+export const GRUPO_CHECKIN = '120363431190694771@g.us';
 
 // grupos onde os comandos funcionam
 export const GRUPOS_PERMITIDOS = [GRUPO_PRINCIPAL];

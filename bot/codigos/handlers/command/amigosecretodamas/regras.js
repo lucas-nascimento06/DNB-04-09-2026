@@ -3,15 +3,19 @@
 
 import { CONFIG, EVENTOS } from './config.js';
 import { formatarData } from './utils.js';
+import { obterEvento, garantirTabelas } from './dados.js';
 
 const CABECALHO =
 `╔═════ஜ۩۞۩ஜ════╗
 👏🍻 *DﾑMﾑS 💃🔥 Dﾑ NIGӇԵ*💃🎶🍾🍸
 ╚═════ஜ۩۞۩ஜ════╝`;
 
-function blocoEventos() {
-    return Object.values(EVENTOS)
-        .filter((e) => e.ativo)
+// datas vindas do banco (config.js só como reserva)
+async function blocoEventos() {
+    await garantirTabelas();
+    const chaves = Object.keys(EVENTOS).filter((c) => EVENTOS[c].ativo);
+    const eventos = await Promise.all(chaves.map((c) => obterEvento(c)));
+    return eventos
         .map(
             (e) =>
                 `${e.emoji} *${e.nome}*\n` +
@@ -21,12 +25,12 @@ function blocoEventos() {
         .join('\n\n');
 }
 
-export function textoRegras() {
+export async function textoRegras() {
     return `${CABECALHO}
 
 🎁 *AMIGO SECRETO DAMAS DA NIGHT* 🎁
 
-${blocoEventos()}
+${await blocoEventos()}
 
 📸 *1. COMO SE INSCREVER*
 
@@ -47,19 +51,19 @@ O bot manda no seu *PV* a foto, o nome e o @ de quem você tirou. Para rever dep
 
 🎁 *5. ENVIANDO O PRESENTE*
 
-Envie uma *foto ou vídeo* do presente com um texto para o seu amigo secreto e, no final, coloque *#pnatal* (no Ano Novo, *#pano*). O bot registra e manda o presente para a sala de *check-in*, onde fica fixada a lista de quem já enviou e de quem ainda está pendente.
+Envie uma *foto ou vídeo* do presente, *marque com @ somente quem você tirou*, escreva uma mensagem e, no final, coloque *#pnatal* (no Ano Novo, *#pano*). Sem isso o bot não registra. O presente vai para a sala de *check-in*, onde fica fixada a lista de quem já enviou e de quem ainda está pendente.
 
 📌 *RESUMINDO*
 
 📸 Para se inscrever: #lasnatal → copie a ficha + nome + foto
 🎲 Para tirar seu amigo: #tirar (na data do sorteio)
 🤫 Para rever quem você tirou: #amigo
-🎁 Para enviar o presente: foto/vídeo + texto + #pnatal
+🎁 Para enviar o presente: foto/vídeo + @amigo + mensagem + #pnatal
 👋 Para sair (antes do sorteio): #desistir`;
 }
 
 export async function mostrarRegras(sock, from, message) {
-    await sock.sendMessage(from, { text: textoRegras() }, { quoted: message });
+    await sock.sendMessage(from, { text: await textoRegras() }, { quoted: message });
 }
 
 export function textoComandos() {
@@ -68,7 +72,7 @@ export function textoComandos() {
 📋 *#lasnatal* (ou *#las natal*, *#lnatal*, *#ln*) — recebe a ficha de inscrição (o *#insc* já vem nela | mín. ${CONFIG.DC_MINIMO} DCs)
 🎲 *#tirar* (ou *#sortear*) — descobrir quem você tirou (só na data do sorteio)
 🤫 *#amigo* — rever no PV quem você tirou
-🎁 *#pnatal* — no fim da foto/vídeo do presente: registra e manda para o check-in
+🎁 *#pnatal* — foto/vídeo + @amigo + mensagem, com o comando no final
 👋 *#desistir* — sair da lista (só antes do sorteio)
 ℹ️ *#amigosecreto* (ou *#asr*) — regras | *#ascomandos* (ou *#asc*) — esta lista
 

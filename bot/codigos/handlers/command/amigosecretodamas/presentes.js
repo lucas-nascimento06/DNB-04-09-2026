@@ -1,18 +1,18 @@
 // bot/codigos/handlers/command/amigosecretodamas/presentes.js
-// #pnatal | #pano (membro) -> registra o presente enviado ao amigo secreto e manda para a sala de check-in
+// #pnatal | #pano (membro) -> valida, registra o presente e manda para a sala de check-in
 // #aspresentes [natal|ano] (ADM) -> reenvia e fixa a lista de presentes no check-in
 //
-// A lista de presentes (JÁ ENVIARAM / PENDENTES) fica fixada na sala de check-in. A cada presente
-// o bot apaga a lista antiga e fixa a nova (mesmo modelo do status do desafio do namoro).
+// Regras do presente: foto/vídeo + marcação SOMENTE de quem tirou + mensagem + comando no final.
 
 import { EVENTOS, GRUPO_CHECKIN } from './config.js';
-import { resolverEvento, ehAdmin, formatarData, tag } from './utils.js';
+import { resolverEvento, ehAdmin, tag } from './utils.js';
 import { baixarMidia, montarMidia, enviarMidiaComThumb } from '../brincadeiraNamoro/desafio.js';
 import {
     buscarParticipante, buscarAmigo, jaSorteado, listarParticipantes,
     jaEnviouPresente, registrarPresente, idsComPresente,
     obterListaPresentes, salvarListaPresentes,
 } from './dados.js';
+import { validarPresente } from './validarPresente.js';
 
 const LIMITE_LEGENDA = 800;             // máximo de caracteres do texto repassado ao check-in
 const DURACAO_FIXO = 7 * 24 * 60 * 60;  // segundos (604800 = 7 dias | 2592000 = 30 dias)
@@ -59,9 +59,14 @@ export async function tratarPresente(sock, message, from, jid, userId, img, text
 
     if (!img) {
         return reply(
-            `📸 Envie uma *foto ou vídeo* do presente, com um texto, e termine com *${comandoDe(chave)}*.`
+            `📸 Envie uma *foto ou vídeo* do presente, marque com *@* quem você tirou, ` +
+            `escreva uma mensagem e termine com *${comandoDe(chave)}*.`
         );
     }
+
+    // só registra se marcou a pessoa certa, escreveu mensagem e pôs o comando no final
+    const validacao = await validarPresente(message, from, chave, userId);
+    if (!validacao.ok) return reply(validacao.erro);
 
     const amigo = await buscarAmigo(from, chave, userId);
     if (!amigo) return reply('⚠️ Não encontrei o seu amigo secreto. Avise um ADM.');
@@ -69,7 +74,7 @@ export async function tratarPresente(sock, message, from, jid, userId, img, text
     const buffer = await baixarMidia(message);
     if (!buffer) return reply('⚠️ Não consegui baixar sua mídia. Envie de novo.');
 
-    const conteudo = limparComando(texto);
+    const conteudo = limparComando(validacao.texto);
 
     const novo = await registrarPresente(from, chave, userId, conteudo);
     if (!novo) return reply(`✅ Seu presente do *${ev.nome}* já foi registrado!`);
@@ -150,7 +155,6 @@ ${ev.emoji} *CHECK-IN • ${ev.nome}* ${ev.emoji}
 *PRESENTES • DAMAS DA NIGHT*
 ╰══• ೋ•✧๑🎀๑✧•ೋ •══╯
 
-🎅 *Troca dos presentes:* ${formatarData(ev.dataTroca)}
 ✅ *Enviaram:* ${enviou.length} de ${participantes.length}
 ⏳ *Pendentes:* ${pendentes.length}
 
@@ -163,6 +167,8 @@ ${linhas(enviou, '🟢')}
 ⏳ *PENDENTES* ⏳
 ╰───────────────╯
 ${linhas(pendentes, '🔴')}
+
+
 
 ${RODAPE}`;
 

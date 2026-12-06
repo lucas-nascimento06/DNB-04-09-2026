@@ -1,10 +1,10 @@
 // bot/codigos/handlers/command/amigosecretodamas/dados.js
-// Banco de dados (PostgreSQL / Neon) do Amigo Secreto: participantes, sorteio, data, presentes e listas fixadas.
+// Banco de dados (PostgreSQL / Neon) do Amigo Secreto: participantes, sorteio, datas, presentes e listas fixadas.
 // Cada amigo secreto (natal / anonovo) tem seus próprios dados, separados pela coluna "evento".
 
 import pool from '../../../../../db.js';
 import { flushDC } from '../../../features/dcTracker.js';
-import { CONFIG } from './config.js';
+import { CONFIG, EVENTOS } from './config.js';
 import { embaralhar } from './utils.js';
 
 // ===================== TABELAS =====================
@@ -62,14 +62,18 @@ async function criarTabelas() {
         )
     `);
 
-    // data em que o sorteio é liberado (definida com #asdata)
+    // datas de cada evento (definidas com #asdata): sorteio, fim das inscrições e troca dos presentes
     await pool.query(`
         CREATE TABLE IF NOT EXISTS damas_amigosecreto_config (
             evento        TEXT        PRIMARY KEY,
-            data_sorteio  TIMESTAMPTZ NOT NULL,
+            data_sorteio  TIMESTAMPTZ,
             atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
     `);
+    // vale também para a tabela que já existe
+    await pool.query(`ALTER TABLE damas_amigosecreto_config ALTER COLUMN data_sorteio DROP NOT NULL`);
+    await pool.query(`ALTER TABLE damas_amigosecreto_config ADD COLUMN IF NOT EXISTS inscricao_ate TIMESTAMPTZ`);
+    await pool.query(`ALTER TABLE damas_amigosecreto_config ADD COLUMN IF NOT EXISTS data_troca TIMESTAMPTZ`);
 
     // presentes enviados (#pnatal / #pano): 1 por pessoa e por evento
     await pool.query(`
@@ -112,18 +116,36 @@ function flushUnico() {
     return flushEmAndamento;
 }
 
-// Lê o saldo da tabela damas_dc_wallets (a mesma usada pelo #dc). Retorna número ou null.
-export async function obterDCs(userId) {
+// Gera variações do número brasileiro (com e sem o 9 depois do DDD)
+function variacoesBR(num) {
+    const out = new Set([num]);
+    if (num.startsWith('55')) {
+        if (num.length === 13) out.add(num.slice(0, 4) + num.slice(5));       // tira o 9
+        if (num.length === 12) out.add(num.slice(0, 4) + '9' + num.slice(4)); // põe o 9
+    }
+    return [...out];
+}
+
+// Lê o saldo da damas_dc_wallets (a mesma do #dc), testando vários ids. Retorna número ou null.
+export async function obterDCs(...ids) {
+    const base = ids.flat().filter(Boolean).map((v) => String(v).replace(/\D/g, '')).filter(Boolean);
+    const candidatos = [...new Set(base.flatMap(variacoesBR))];
+    if (!candidatos.length) return null;
     try {
         await flushUnico().catch((e) =>
             console.error('[amigosecreto] flush falhou, seguindo:', e.message)
         );
         const result = await comTimeout(
-            pool.query(`SELECT saldo FROM damas_dc_wallets WHERE user_id = $1`, [userId]),
+            pool.query(
+                `SELECT user_id, saldo FROM damas_dc_wallets WHERE user_id = ANY($1::text[])`,
+                [candidatos]
+            ),
             8000,
             'consulta de saldo'
         );
-        return Number(result.rows[0]?.saldo || 0);
+        console.log('[amigosecreto] ids testados:', candidatos, '| achou:', result.rows);
+        if (!result.rows.length) return 0;
+        return Math.max(...result.rows.map((r) => Number(r.saldo || 0)));
     } catch (e) {
         console.error('[amigosecreto] erro ao ler saldo de DC:', e.message);
         return null;
@@ -292,8 +314,8 @@ export async function buscarAmigo(grupo, evento, userId) {
     return mapParticipante(r.rows[0]) || null;
 }
 
-// ===================== DATA DO SORTEIO =====================
-// Date ou null (null = ADM ainda não definiu com #asdata)
+// ===================== DATAS DO EVENTO =====================
+// Date ou null (null = ADM ainda não definiu a data do sorteio com #asdata)
 export async function obterDataSorteio(evento) {
     const r = await pool.query(
         `SELECT data_sorteio FROM damas_amigosecreto_config WHERE evento = $1`,
@@ -303,12 +325,47 @@ export async function obterDataSorteio(evento) {
 }
 
 export async function salvarDataSorteio(evento, data) {
+    return salvarDataEvento(evento, 'sorteio', data);
+}
+
+// campo: 'sorteio' | 'inscricao' | 'troca'
+const COLUNAS_DATA = {
+    sorteio: 'data_sorteio',
+    inscricao: 'inscricao_ate',
+    troca: 'data_troca',
+};
+
+export async function salvarDataEvento(evento, campo, data) {
+    const coluna = COLUNAS_DATA[campo];
+    if (!coluna) throw new Error(`campo de data inválido: ${campo}`);
     await pool.query(
-        `INSERT INTO damas_amigosecreto_config (evento, data_sorteio)
+        `INSERT INTO damas_amigosecreto_config (evento, ${coluna})
          VALUES ($1, $2)
-         ON CONFLICT (evento) DO UPDATE SET data_sorteio = EXCLUDED.data_sorteio, atualizado_em = NOW()`,
+         ON CONFLICT (evento) DO UPDATE SET ${coluna} = EXCLUDED.${coluna}, atualizado_em = NOW()`,
         [evento, data]
     );
+}
+
+// Dados do evento com as datas do BANCO por cima das do config.js.
+// Se a data não estiver no banco, usa a do config.js (inscricaoAte / dataTroca).
+export async function obterEvento(chave) {
+    const base = EVENTOS[chave];
+    if (!base) return null;
+    try {
+        const r = await pool.query(
+            `SELECT inscricao_ate, data_troca FROM damas_amigosecreto_config WHERE evento = $1`,
+            [chave]
+        );
+        const linha = r.rows[0] || {};
+        return {
+            ...base,
+            inscricaoAte: linha.inscricao_ate ? new Date(linha.inscricao_ate).toISOString() : base.inscricaoAte,
+            dataTroca: linha.data_troca ? new Date(linha.data_troca).toISOString() : base.dataTroca,
+        };
+    } catch (e) {
+        console.error('[amigosecreto] erro ao ler datas do banco, usando as do config.js:', e.message);
+        return base;
+    }
 }
 
 // ===================== PRESENTES (#pnatal / #pano) =====================
@@ -388,12 +445,11 @@ export async function listasFixadasDoEvento(evento) {
 }
 
 // zera SÓ um amigo secreto (o outro não é mexido). Não toca nos DCs.
-// A data do sorteio também é apagada (precisa definir de novo com #asdata).
+// As DATAS (sorteio, fim das inscrições e troca) são mantidas: mude com #asdata quando quiser.
 export async function limparEvento(evento) {
     await pool.query(`DELETE FROM damas_amigosecreto_sorteio WHERE evento = $1`, [evento]);
     await pool.query(`DELETE FROM damas_amigosecreto_participantes WHERE evento = $1`, [evento]);
     await pool.query(`DELETE FROM damas_amigosecreto_lista_fixada WHERE evento = $1`, [evento]);
     await pool.query(`DELETE FROM damas_amigosecreto_presentes WHERE evento = $1`, [evento]);
     await pool.query(`DELETE FROM damas_amigosecreto_presentes_msgs WHERE evento = $1`, [evento]);
-    await pool.query(`DELETE FROM damas_amigosecreto_config WHERE evento = $1`, [evento]);
 }
