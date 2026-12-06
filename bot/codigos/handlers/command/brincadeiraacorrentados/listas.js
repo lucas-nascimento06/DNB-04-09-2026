@@ -32,7 +32,7 @@ const RODAPE =
 💥 *QUEM SERÁ ACORRENTADO?* 💥
 🔒 *A BRINCADEIRA VAI COMEÇAR!* 🔒
 
-👏🍻 *DﾑMﾑS* 💃🔥 *Dﾑ* *NIGӇԵ* 💃🎶🍾🍸`;
+_© Damas da Night_`;
 
 const numero = (i) => String(i + 1).padStart(2, '0');
 
