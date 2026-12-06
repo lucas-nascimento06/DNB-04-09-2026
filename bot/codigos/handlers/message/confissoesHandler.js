@@ -2,7 +2,7 @@
 // usuário manda no privado (texto OU foto com legenda) → bot posta no grupo → pede pro usuário apagar a mensagem dele
 import pool from '../../../../db.js';
 import { Jimp } from 'jimp';
-import { downloadMediaMessage } from '@whiskeysockets/baileys'; // ⚠️ ajuste se seu bot usa outro pacote (ex.: 'baileys')
+import { downloadMediaMessage } from '@whiskeysockets/baileys';
 
 // grupo que recebe as mensagens anônimas
 const GROUP_ID = '120363432339775489@g.us';
@@ -85,25 +85,30 @@ function extrairNumero(texto) {
     return null;
 }
 
-// ⚡ 1ª linha = só o número, o resto = mensagem.
-// Retorna null se a 1ª linha não for um número.
+// ⚡ O número pode estar na 1ª linha (mensagem embaixo) OU na última (mensagem em cima).
+// Retorna null se nem a 1ª nem a última linha forem um número.
 function parsearModoRapido(content) {
     const linhas = (content || '').trim().split('\n');
-    const primeira = linhas[0].trim();
 
     // a linha inteira precisa parecer um telefone (não só conter um)
-    if (!/^\+?\d[\d\s().-]{7,}\d$/.test(primeira)) return null;
+    const ehLinhaTelefone = (l) => /^\+?\d[\d\s().-]{7,}\d$/.test(l.trim());
 
-    const numero = extrairNumero(primeira);
-    if (!numero) return null;
+    const limpar = (arr) => arr.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 
-    const mensagem = linhas
-        .slice(1)
-        .join('\n')
-        .replace(/\n{3,}/g, '\n\n')
-        .trim();
+    // 1) número no começo
+    if (ehLinhaTelefone(linhas[0])) {
+        const numero = extrairNumero(linhas[0]);
+        if (numero) return { numero, mensagem: limpar(linhas.slice(1)) };
+    }
 
-    return { numero, mensagem };
+    // 2) número no fim
+    const ultima = linhas[linhas.length - 1];
+    if (linhas.length > 1 && ehLinhaTelefone(ultima)) {
+        const numero = extrairNumero(ultima);
+        if (numero) return { numero, mensagem: limpar(linhas.slice(0, -1)) };
+    }
+
+    return null;
 }
 
 function montarTextoGrupo(mensagem, numero) {
@@ -195,7 +200,7 @@ class ConfissoesHandler {
         }
     }
 
-    // 💌 Mensagem vinda do PRIVADO: texto OU foto com legenda (número na 1ª linha + mensagem)
+    // 💌 Mensagem vinda do PRIVADO: texto OU foto com legenda (número no começo ou no fim)
     async handlePrivateMessage(sock, message, from, userId, content) {
         try {
             const imageMessage = obterImageMessage(message);
