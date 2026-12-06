@@ -177,29 +177,6 @@ const replyTag = new ReplyTagHandler();
 const OWNER_NUMBERS = ['555195201826', '5521972337640'];
 const DEBUG_MODE = process.env.DEBUG === 'true';
 
-// 📋 Modelo da mensagem anônima do amigo secreto (comando #poster)
-const MODELO_POSTER =
-`🎁 *MENSAGEM ANÔNIMA DO AMIGO SECRETO* 🤫✨ #msgsecreta
-
-✍️ Escreva uma mensagem para o seu amigo secreto, sem revelar quem você é:📜
-
-*------------------------------*
-
-💬 *ESCREVA SUA MENSAGEM AQUI:*
-
-....
-
-📲 *WHATSAPP DA PESSOA:*
-
-+55...
-
-*------------------------------*
-
-ℹ️ *COMO FUNCIONA:*
-
-✅ Após preencher o pôster, copie e cole-o no PV do bot.
-
-#damasdanight #msgsecreta`;
 // ============================================
 // 🏠 IDs DOS GRUPOS
 // ============================================
@@ -482,24 +459,13 @@ export async function handleMessages(sock, message) {
             }
         }
 
-        // 📮 Comando #poster
+        // 📮 Comando #poster — agora tratado pelo confissoesHandler (passo a passo novo)
         if (from.endsWith('@g.us') && lowerContent === '#poster') {
             if (DEBUG_MODE) console.log('📮 Comando #poster detectado!');
-
-            let mentions = [];
-            try {
-                const groupMetadata = await sock.groupMetadata(from);
-                mentions = groupMetadata.participants.map(p => p.id);
-            } catch (error) {
-                console.error('❌ Erro ao obter participantes para #poster:', error.message);
-            }
-
-            await sock.sendMessage(from, {
-                text: MODELO_POSTER,
-                mentions
-            });
-            console.log(`📮 Poster enviado marcando ${mentions.length} pessoas`);
-            return;
+            const posterHandled = await confissoesHandler.handleGroupMessage(
+                sock, message, from, userId, content
+            );
+            if (posterHandled) return;
         }
 
         // 🎵 Comando #atualizaraudios
