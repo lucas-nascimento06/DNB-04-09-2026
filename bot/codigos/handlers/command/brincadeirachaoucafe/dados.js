@@ -190,7 +190,7 @@ export async function removerConvite(grupoId, convite) {
   }
 }
 
-// ---------- Perguntas ----------
+// --------- Perguntas ---------
 
 // Sorteia uma pergunta que ainda não saiu neste grupo.
 // Quando todas já saíram, reinicia o ciclo daquele tipo (cha/cafe).
