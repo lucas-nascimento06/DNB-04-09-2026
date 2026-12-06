@@ -1,6 +1,8 @@
 // confissoesHandler.js - Mensagem anônima do amigo secreto:
-// usuário manda no privado (número na 1ª linha + mensagem) → bot posta no grupo → pede pro usuário apagar a mensagem dele
+// usuário manda no privado (texto OU foto com legenda) → bot posta no grupo → pede pro usuário apagar a mensagem dele
 import pool from '../../../../db.js';
+import { Jimp } from 'jimp';
+import { downloadMediaMessage } from '@whiskeysockets/baileys'; // ⚠️ ajuste se seu bot usa outro pacote (ex.: 'baileys')
 
 // grupo que recebe as mensagens anônimas
 const GROUP_ID = '120363432339775489@g.us';
@@ -42,6 +44,8 @@ const EXPLICACAO_FORMAS =
 2️⃣📲 Na *primeira linha*, escreva só o *número* da pessoa
 3️⃣💬 Logo abaixo, escreva a sua *mensagem*
 
+📸 *Quer mandar uma foto?* Envie a foto e coloque o número e a mensagem na *legenda*!
+
 *------------------------------*
 
 📝🎄 *EXEMPLO:*
@@ -64,7 +68,9 @@ const AJUDA_MODO_RAPIDO =
 Mande só o número na primeira linha e a mensagem logo abaixo:
 
 5585999999999
-Sua mensagem aqui 🎁`;
+Sua mensagem aqui 🎁
+
+📸 Com foto: envie a foto e coloque isso na *legenda*.`;
 
 // Procura um número de telefone no texto.
 // Aceita com ou sem +55, com ou sem espaços/parênteses/traço, ou só DDD + número.
@@ -82,7 +88,7 @@ function extrairNumero(texto) {
 // ⚡ 1ª linha = só o número, o resto = mensagem.
 // Retorna null se a 1ª linha não for um número.
 function parsearModoRapido(content) {
-    const linhas = content.trim().split('\n');
+    const linhas = (content || '').trim().split('\n');
     const primeira = linhas[0].trim();
 
     // a linha inteira precisa parecer um telefone (não só conter um)
@@ -103,6 +109,60 @@ function parsearModoRapido(content) {
 function montarTextoGrupo(mensagem, numero) {
     const destino = numero ? `\n\n📌 *Para:* @${numero}` : '';
     return `${CABECALHO}\n\n*MENSAGEM:*\n✉️ ${mensagem}${destino}\n\n🕵️‍♂️🎁 *Será que você descobre quem é o seu amigo secreto?* 🎄✨`;
+}
+
+// 📸 Pega a imagem da mensagem (se houver)
+function obterImageMessage(message) {
+    const m = message?.message;
+    return m?.imageMessage
+        || m?.ephemeralMessage?.message?.imageMessage
+        || m?.viewOnceMessage?.message?.imageMessage
+        || null;
+}
+
+/**
+ * Gera thumbnail (mesmo modo do código de boas-vindas, via Jimp — funciona no Termux)
+ */
+async function gerarThumbnail(buffer, size = 256) {
+    try {
+        const image = await Jimp.read(buffer);
+        await image.resize({ w: size, h: size });
+        return await image.getBuffer('image/png');
+    } catch (err) {
+        console.error('Erro ao gerar thumbnail:', err);
+        return null;
+    }
+}
+
+/**
+ * Envia imagem com thumbnail (se falhar, envia só o texto)
+ */
+async function sendImageWithThumbnail(sock, jid, imageBuffer, caption, mentions = []) {
+    try {
+        let thumb = null;
+        try {
+            thumb = await gerarThumbnail(imageBuffer, 256);
+        } catch (thumbErr) {
+            console.warn('⚠️ Não foi possível gerar thumbnail, continuando sem ele:', thumbErr.message);
+        }
+
+        const messageOptions = { image: imageBuffer, caption, mentions };
+        if (thumb) messageOptions.jpegThumbnail = thumb;
+
+        const mensagem = await sock.sendMessage(jid, messageOptions);
+        console.log('✅ Imagem enviada' + (thumb ? ' com thumbnail' : ' sem thumbnail'));
+        return mensagem;
+    } catch (err) {
+        console.error('❌ Erro ao enviar imagem:', err.message);
+        try {
+            const mensagem = await sock.sendMessage(jid, { text: caption, mentions });
+            console.log('✅ Enviado como texto (fallback)');
+            return mensagem;
+        } catch (fallbackErr) {
+            console.error('❌ Erro no fallback:', fallbackErr.message);
+            return null;
+        }
+    }
 }
 
 class ConfissoesHandler {
@@ -135,10 +195,15 @@ class ConfissoesHandler {
         }
     }
 
-    // 💌 Mensagem vinda do PRIVADO: número na 1ª linha + mensagem embaixo
+    // 💌 Mensagem vinda do PRIVADO: texto OU foto com legenda (número na 1ª linha + mensagem)
     async handlePrivateMessage(sock, message, from, userId, content) {
         try {
-            const rapido = parsearModoRapido(content);
+            const imageMessage = obterImageMessage(message);
+
+            // O texto vem da legenda quando for foto
+            const texto = imageMessage ? (imageMessage.caption || content || '') : content;
+
+            const rapido = parsearModoRapido(texto);
             if (!rapido) return false;
 
             if (!rapido.mensagem) {
@@ -148,7 +213,28 @@ class ConfissoesHandler {
                 return true;
             }
 
-            return await this.publicar(sock, from, userId, rapido.numero, rapido.mensagem);
+            // 📸 Baixa a foto enviada pelo usuário
+            let imageBuffer = null;
+            if (imageMessage) {
+                try {
+                    imageBuffer = await downloadMediaMessage(
+                        message,
+                        'buffer',
+                        {},
+                        { reuploadRequest: sock.updateMediaMessage }
+                    );
+                    if (!imageBuffer || imageBuffer.length === 0) throw new Error('Buffer vazio');
+                    console.log(`📸 Foto baixada: ${(imageBuffer.length / 1024).toFixed(2)} KB`);
+                } catch (err) {
+                    console.error('❌ Erro ao baixar foto:', err.message);
+                    await sock.sendMessage(from, {
+                        text: '❌ Não consegui baixar sua foto. Tente enviar de novo!'
+                    });
+                    return true;
+                }
+            }
+
+            return await this.publicar(sock, from, userId, rapido.numero, rapido.mensagem, imageBuffer);
 
         } catch (error) {
             console.error('❌ Erro ao processar mensagem anônima:', error);
@@ -157,8 +243,8 @@ class ConfissoesHandler {
         }
     }
 
-    // 🚀 Valida, posta no grupo e orienta o usuário a apagar a própria mensagem
-    async publicar(sock, from, userId, numero, mensagem) {
+    // 🚀 Valida, posta no grupo (com ou sem foto) e orienta o usuário a apagar a própria mensagem
+    async publicar(sock, from, userId, numero, mensagem, imageBuffer = null) {
         if (contemPalavraBloqueada(mensagem).length) {
             await sock.sendMessage(from, {
                 text: '🚫 *Mensagem rejeitada!*\n\nEla contém palavras que não são permitidas. 😔\n\n' +
@@ -168,12 +254,19 @@ class ConfissoesHandler {
         }
 
         const mentions = numero ? [`${numero}@s.whatsapp.net`] : [];
+        const textoGrupo = montarTextoGrupo(mensagem, numero);
+
         const { rows } = await pool.query(
             'INSERT INTO confissoes (user_id, content) VALUES ($1, $2) RETURNING id',
             [userId, mensagem]
         );
 
-        await sock.sendMessage(GROUP_ID, { text: montarTextoGrupo(mensagem, numero), mentions });
+        if (imageBuffer) {
+            await sendImageWithThumbnail(sock, GROUP_ID, imageBuffer, textoGrupo, mentions);
+        } else {
+            await sock.sendMessage(GROUP_ID, { text: textoGrupo, mentions });
+        }
+
         await pool.query('DELETE FROM confissoes WHERE id = $1', [rows[0].id]);
 
         await sock.sendMessage(from, { text: '✅ *Mensagem enviada anonimamente!* 🤫💌' });
@@ -184,7 +277,7 @@ class ConfissoesHandler {
                   '👉 Segure a mensagem → *Apagar*'
         });
 
-        console.log('✅ Mensagem anônima postada no grupo');
+        console.log('✅ Mensagem anônima postada no grupo' + (imageBuffer ? ' (com foto)' : ''));
         return true;
     }
 }
