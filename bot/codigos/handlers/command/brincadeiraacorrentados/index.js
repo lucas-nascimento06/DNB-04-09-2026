@@ -4,14 +4,15 @@
 // (aí o handler pode parar), ou false se a mensagem não é dos acorrentados.
 //
 // Comandos:
-//   #entrar | #ne            inscrição (foto/vídeo + #entrar)
+//   #ficha                   ficha de inscrição pronta para copiar
+//   #entrar | #ne            inscrição (foto/vídeo + ficha com NOME + #entrar)
 //   #pedido | #np            pedido para ficar acorrentado(a)
 //   #aceito | #na            aceita o pedido
-//   #inscritos | #ni         lista dos participantes e das duplas
+//   #inscritos | #ni         lista dos participantes e das duplas (texto)
 //   #acorrentados | #ac      regras
 //   #acomandos | #acc        comandos
 //   #c | #cumpri | #cumprir  cumpre o desafio ativo
-//   ADM: #ndesafio | #nd, #ndstatus | #nds, #vd [n|todos], #dlista | #dl, #bnz
+//   ADM: #ndesafio | #nd, #ndstatus | #nds, #vd [n|todos], #dlista | #dl, #fotos | #nf, #bnz
 
 import { CONFIG, GRUPOS_PERMITIDOS, GRUPO_MODERACAO } from './config.js';
 import { lerMensagem, temComando } from './utils.js';
@@ -19,10 +20,14 @@ import { garantirTabelas } from './dados.js';
 import { tratarEntrar } from './inscricao.js';
 import { tratarPedido, tratarAceito } from './pedidos.js';
 import { mostrarLista, mostrarListaAtualizada } from './listas.js';
-import { mostrarRegras, mostrarComandos } from './regras.js';
+import { tratarFotos } from './fotos.js';
+import { mostrarRegras, mostrarComandos, mostrarFicha } from './regras.js';
 import { tratarDesafio, tratarCumpri, tratarStatusDesafio, tratarVerDesafio } from './desafio.js';
 import { tratarLimpeza } from './limpeza.js';
 import { iniciarVerificadorFim } from './fim.js';
+
+// true = mostra no console tudo que chega com "#" (útil para descobrir por que um comando não responde)
+const DEBUG = false;
 
 // também pode ser chamado direto na conexão do bot (quando o WhatsApp abrir) para o aviso de fim
 // funcionar mesmo sem ninguém digitar comando
@@ -42,16 +47,21 @@ export async function tratarAcorrentados(sock, message, from, jid, userId, conte
     const naModeracao = from === GRUPO_MODERACAO;
     const liberado = !CONFIG.SOMENTE_GRUPOS_PERMITIDOS || noPrincipal;
 
+    if (DEBUG) {
+        console.log(`[acorrentados] chegou | grupo=${from} | principal=${noPrincipal} | texto="${texto.slice(0, 40)}"`);
+    }
+
     // comandos de ADM que também podem ser digitados na salinha de acompanhamento
     const ehVd = /^#vd(\s|$)/.test(lower);
     const ehDl = tem('dlista', 'dl');
     const ehNds = tem('ndstatus', 'nds');
     const ehBnz = tem('bnz');
-    const adminNaSalinha = ehVd || ehDl || ehNds || ehBnz;
+    const ehFotos = tem('fotos', 'nf');
+    const adminNaSalinha = ehVd || ehDl || ehNds || ehBnz || ehFotos;
 
     const ehComando =
         adminNaSalinha ||
-        tem('entrar', 'ne', 'pedido', 'np', 'aceito', 'na', 'inscritos', 'ni', 'acorrentados', 'ac',
+        tem('ficha', 'entrar', 'ne', 'pedido', 'np', 'aceito', 'na', 'inscritos', 'ni', 'acorrentados', 'ac',
             'acomandos', 'acc', 'cumpri', 'cumprir', 'c', 'ndesafio', 'nd');
     if (!ehComando) return false;
 
@@ -66,10 +76,12 @@ export async function tratarAcorrentados(sock, message, from, jid, userId, conte
         if (ehDl) { await mostrarListaAtualizada(sock, message, from); return true; }
         if (ehNds) { await tratarStatusDesafio(sock, message, from, jid, userId, ownerNumbers); return true; }
         if (ehBnz) { await tratarLimpeza(sock, message, from, jid, userId, ownerNumbers); return true; }
+        if (ehFotos) { await tratarFotos(sock, message, from, jid, userId, ownerNumbers); return true; }
 
         // daqui para baixo, só no grupo principal
         if (!liberado) return false;
 
+        if (tem('ficha')) { await mostrarFicha(sock, from, message); return true; }
         if (tem('entrar', 'ne')) { await tratarEntrar(sock, message, from, jid, userId, img, texto); return true; }
         if (tem('pedido', 'np')) { await tratarPedido(sock, message, from, jid, userId, texto, ctx); return true; }
         if (tem('aceito', 'na')) { await tratarAceito(sock, message, from, jid, userId, ctx); return true; }
