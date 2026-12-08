@@ -158,6 +158,26 @@ export async function tratarAceito(sock, message, from, jid, userId, arg6, arg7)
 
     const reply = (t, mentions = []) => sock.sendMessage(from, { text: t, mentions }, { quoted: message });
 
+    await limparPedidosExpirados(from);
+
+    // quem não participa ou já está em dupla recebe esse aviso primeiro (não faz sentido cobrar mídia)
+    const eu = await buscarParticipante(from, userId);
+    if (!eu) return reply('📸 Você não está inscrito(a) na brincadeira.');
+
+    const duplaAtual = await emDupla(from, userId);
+    if (duplaAtual) {
+        const parceiroId = duplaAtual.user_a === userId ? duplaAtual.user_b : duplaAtual.user_a;
+        const parceiro = await buscarParticipante(from, parceiroId);
+        const parceiroJid = parceiro?.jid || `${parceiroId}@s.whatsapp.net`;
+        return reply(
+            `⛓️ *VOCÊ JÁ ESTÁ ACORRENTADO(A)!* ⛓️\n\n` +
+            `🔗 Sua corrente é com *${tag(parceiroJid, parceiroId)}* 🔗\n\n` +
+            `⏳ *TÉRMINO:* ${formatarTermino(duplaAtual.termina_em)}\n\n` +
+            `${LINHA_PEDIDO}`,
+            [parceiroJid]
+        );
+    }
+
     // ---------- FOTO/VÍDEO + TEXTO OBRIGATÓRIOS ----------
     const { img } = lerMensagem(message);
 
@@ -177,12 +197,6 @@ export async function tratarAceito(sock, message, from, jid, userId, arg6, arg7)
             `💬 Exemplo: _"Aceito sim, bora viver essa aventura! #aceito"_`
         );
     }
-
-    await limparPedidosExpirados(from);
-
-    const eu = await buscarParticipante(from, userId);
-    if (!eu) return reply('📸 Você não está inscrito(a) na brincadeira.');
-    if (await emDupla(from, userId)) return reply('⛓️ Você já está acorrentado(a) com alguém!');
 
     const recebidos = await pedidosRecebidos(from, userId); // mais recente primeiro
     if (!recebidos.length) return reply('🤔 Você não tem nenhum pedido pendente.');
