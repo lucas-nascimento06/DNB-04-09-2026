@@ -136,9 +136,26 @@ export async function tratarPedido(sock, message, from, jid, userId, texto, ctx)
     return resposta;
 }
 
-// ATENÇÃO: a assinatura mudou -> agora recebe `texto` antes do `ctx`.
-// No index.js: tratarAceito(sock, message, from, jid, userId, texto, ctx)
-export async function tratarAceito(sock, message, from, jid, userId, texto, ctx) {
+// lê a legenda/texto direto da mensagem (usado quando o index.js não passa o texto)
+function textoDaMensagem(message) {
+    const m = message?.message || {};
+    return (
+        m.imageMessage?.caption ||
+        m.videoMessage?.caption ||
+        m.extendedTextMessage?.text ||
+        m.conversation ||
+        ''
+    );
+}
+
+// Aceita as DUAS formas de chamada, então o index.js funciona sem mudar:
+//   nova:   tratarAceito(sock, message, from, jid, userId, texto, ctx)
+//   antiga: tratarAceito(sock, message, from, jid, userId, ctx)
+export async function tratarAceito(sock, message, from, jid, userId, arg6, arg7) {
+    const chamadaNova = typeof arg6 === 'string';
+    const texto = chamadaNova ? arg6 : textoDaMensagem(message);
+    const ctx = (chamadaNova ? arg7 : arg6) || {};
+
     const reply = (t, mentions = []) => sock.sendMessage(from, { text: t, mentions }, { quoted: message });
 
     // ---------- FOTO/VÍDEO + TEXTO OBRIGATÓRIOS ----------
