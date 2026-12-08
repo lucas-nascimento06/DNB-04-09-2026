@@ -2,7 +2,7 @@
 // Configurações da Brincadeira dos Acorrentados
 
 // grupo onde a brincadeira acontece (inscrições, pedidos, #aceito...)
-export const GRUPO_PRINCIPAL = '120363432339775489@g.us';
+export const GRUPO_PRINCIPAL = '120363412511975026@g.us';
 
 // salinha de acompanhamento (moderação): recebe a lista fixada, os registros e o status dos desafios
 export const GRUPO_MODERACAO = '120363431190694771@g.us';
