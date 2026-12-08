@@ -1,5 +1,6 @@
 // bot/codigos/handlers/command/brincadeiraacorrentados/pedidos.js
 // #pedido | #np -> pedido para ficar acorrentado(a) | #aceito | #na -> aceita e acorrenta a dupla
+// #pedido e #aceito: FOTO/VÍDEO + TEXTO são OBRIGATÓRIOS.
 
 import { extractDigits, lerMensagem } from './utils.js';
 import { CONFIG, GRUPO_MODERACAO } from './config.js';
@@ -30,6 +31,14 @@ function formatarTermino(data) {
 const declaracaoSemComando = (texto) =>
     String(texto || '')
         .replace(/(^|\s)#(pedido|np)(?=\s|$)/gi, ' ')
+        .replace(/@\d+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+// texto do aceite sem o comando e sem as marcações (@), para saber se tem texto de verdade
+const aceiteSemComando = (texto) =>
+    String(texto || '')
+        .replace(/(^|\s)#(aceito|na)(?=\s|$)/gi, ' ')
         .replace(/@\d+/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
@@ -86,7 +95,7 @@ export async function tratarPedido(sock, message, from, jid, userId, texto, ctx)
         `╭━━━ ⫘⫘⫘ 🔒 ⫘⫘⫘ ━━━╮\n` +
         `      *VOCÊ ACEITA?*\n` +
         `╰━━━ ⫘⫘⫘ 🔑 ⫘⫘⫘ ━━━╯\n\n` +
-        `🔑 Digite *#aceito* para aceitar!`,
+        `🔑 Envie uma *foto ou vídeo* com um textinho e *#aceito* para aceitar!`,
         [alvoMarca]
     );
 
@@ -127,8 +136,30 @@ export async function tratarPedido(sock, message, from, jid, userId, texto, ctx)
     return resposta;
 }
 
-export async function tratarAceito(sock, message, from, jid, userId, ctx) {
+// ATENÇÃO: a assinatura mudou -> agora recebe `texto` antes do `ctx`.
+// No index.js: tratarAceito(sock, message, from, jid, userId, texto, ctx)
+export async function tratarAceito(sock, message, from, jid, userId, texto, ctx) {
     const reply = (t, mentions = []) => sock.sendMessage(from, { text: t, mentions }, { quoted: message });
+
+    // ---------- FOTO/VÍDEO + TEXTO OBRIGATÓRIOS ----------
+    const { img } = lerMensagem(message);
+
+    if (!img) {
+        return reply(
+            `🚫 *ACEITE NÃO REALIZADO!* 🚫\n\n` +
+            `⚠️ É *OBRIGATÓRIO* enviar uma *foto ou vídeo* junto com o seu aceite. Aceites apenas com texto *não são aceitos*.\n\n` +
+            `📸 Envie a *foto ou vídeo*, escreva um textinho na descrição e termine com *#aceito*.`
+        );
+    }
+
+    if (!aceiteSemComando(texto)) {
+        return reply(
+            `🚫 *ACEITE NÃO REALIZADO!* 🚫\n\n` +
+            `⚠️ Você enviou a mídia, mas faltou o *textinho*.\n\n` +
+            `✍️ Escreva na descrição da foto/vídeo e termine com *#aceito*.\n` +
+            `💬 Exemplo: _"Aceito sim, bora viver essa aventura! #aceito"_`
+        );
+    }
 
     await limparPedidosExpirados(from);
 
