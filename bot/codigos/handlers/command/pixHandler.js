@@ -73,15 +73,6 @@ async function buscarDonoDaChave(chave) {
     return res.rows[0]?.user_id || null;
 }
 
-// Só consulta: a pessoa tem chave PIX? (NÃO cria nada)
-async function temChave(userId) {
-    const res = await pool.query(
-        `SELECT 1 FROM damas_pix_keys WHERE user_id = $1`,
-        [userId]
-    );
-    return res.rows.length > 0;
-}
-
 // Busca a chave da pessoa; se não tiver, gera uma nova.
 async function gerarOuBuscarChave(userId) {
     const existente = await pool.query(
@@ -131,20 +122,6 @@ async function resolverNumeroReal(sock, groupId, jid) {
         console.error('[pixHandler] Erro ao resolver número real:', err.message);
     }
     return null;
-}
-
-// ---------------------------------------------------------------
-// Aviso: destinatário ainda não gerou a chave PIX
-// ---------------------------------------------------------------
-async function avisarSemChave(sock, from, message, remetenteId, destinatarioId, valor) {
-    await sock.sendMessage(from, {
-        text: `📢 @${destinatarioId}, @${remetenteId} quer enviar um pix de *${valor.toLocaleString('pt-BR')} DCs* para você!\n\n` +
-              `🔑 Dê um *#gpix* no grupo para gerar sua chave e receber DCs (moedinhas) dos seus amigos.`,
-        mentions: [
-            `${destinatarioId}@s.whatsapp.net`,
-            `${remetenteId}@s.whatsapp.net`
-        ]
-    }, { quoted: message });
 }
 
 // ---------------------------------------------------------------
@@ -215,8 +192,8 @@ export async function pixHandler(sock, message) {
             `💰 *Saldo disponível:* ${saldo.toLocaleString('pt-BR')} DCs\n\n` +
             `━━━━━━━━━━━━━━━━━━\n\n` +
             `💸 *Para enviar DCs:*\n` +
-            `Responda à mensagem da pessoa com:\n` +
-            `\`#pix VALOR\`\n\n` +
+            `Marque a pessoa com:\n` +
+            `\`#pix @pessoa VALOR\`\n\n` +
             `🏦 *BANCO DAMAS* — Seus DCs, suas regras!`;
 
         await sock.sendMessage(from, { text: textoBanco, mentions: [mencaoJid] }, { quoted: message });
@@ -231,15 +208,19 @@ export async function pixHandler(sock, message) {
 // ---------------------------------------------------------------
 // #pix  →  transfere DCs
 //
-// Formas de usar:
-//   #pix CHAVE 100                  (tudo em uma linha)
-//   CHAVE <enter> #pix 100          (chave colada + comando no fim)
-//   #pix @pessoa 100                (marcando a pessoa)
-//   (responder o #gpix do bot)  #pix 100
+// Formas de usar (a chave PIX do destinatário NÃO é obrigatória):
+//   #pix 300 @lima
+//   #pix @lima 300
+//   #pix @lima 300dc
 //   (responder msg de alguém)   #pix 100
 //
-// Se a pessoa marcada/respondida ainda não gerou a chave, o bot
-// avisa para ela dar #gpix e NÃO faz a transferência.
+// Formas com chave (continuam funcionando):
+//   #pix CHAVE 100                  (tudo em uma linha)
+//   CHAVE <enter> #pix 100          (chave colada + comando no fim)
+//   (responder o #gpix do bot)  #pix 100
+//
+// Quem recebe não precisa ter dado #gpix: a carteira é criada
+// automaticamente se ainda não existir.
 // ---------------------------------------------------------------
 export async function enviarPixHandler(sock, message, content) {
     const from = message.key.remoteJid;
@@ -258,16 +239,16 @@ export async function enviarPixHandler(sock, message, content) {
         const chave = matchChave ? normalizarChave(matchChave[0]) : null;
         if (matchChave) texto = texto.replace(matchChave[0], ' ');
 
-        // --- 2) Valor = último número que sobrou ---
-        const matchValor = texto.trim().match(/(\d+(?:[.,]\d+)?)\s*$/);
+        // --- 2) Valor = primeiro número que sobrou (aceita "300", "300dc", "300 DCs") ---
+        const matchValor = texto.match(/(\d+(?:[.,]\d+)?)\s*(?:dcs?\b)?/i);
         const valor = matchValor ? parseFloat(matchValor[1].replace(',', '.')) : NaN;
 
         if (!Number.isFinite(valor) || valor <= 0) {
             await sock.sendMessage(from, {
                 text: '⚠️ Informe o valor.\n\n' +
-                      '*#pix CHAVE 100*\n' +
-                      '*#pix @pessoa 100*\n' +
-                      'ou responda uma mensagem com *#pix 100*'
+                      '*#pix @pessoa 300*\n' +
+                      '*#pix 300 @pessoa*\n' +
+                      'ou responda uma mensagem com *#pix 300*'
             }, { quoted: message });
             return;
         }
@@ -286,20 +267,15 @@ export async function enviarPixHandler(sock, message, content) {
             }
         }
 
-        // 3b) pessoa marcada com @
+        // 3b) pessoa marcada com @ (não precisa ter chave)
         if (!destinatarioId) {
             const mentionedJid = ctx?.mentionedJid?.[0];
             if (mentionedJid) {
                 destinatarioId = await resolverNumeroReal(sock, from, mentionedJid);
                 if (!destinatarioId) {
                     await sock.sendMessage(from, {
-                        text: '❌ Não consegui identificar essa pessoa. Peça para ela mandar *#gpix* e use a chave.'
+                        text: '❌ Não consegui identificar essa pessoa. Tente responder a mensagem dela com *#pix 300*.'
                     }, { quoted: message });
-                    return;
-                }
-                // 📢 pessoa marcada ainda sem chave → avisa e não transfere
-                if (destinatarioId !== remetenteId && !(await temChave(destinatarioId))) {
-                    await avisarSemChave(sock, from, message, remetenteId, destinatarioId, valor);
                     return;
                 }
             }
@@ -323,20 +299,14 @@ export async function enviarPixHandler(sock, message, content) {
 
             if (!botIds.includes(autorDigits)) {
                 destinatarioId = await resolverNumeroReal(sock, from, ctx.participant);
-                // 📢 autor respondido ainda sem chave → avisa e não transfere
-                if (destinatarioId && destinatarioId !== remetenteId && !(await temChave(destinatarioId))) {
-                    await avisarSemChave(sock, from, message, remetenteId, destinatarioId, valor);
-                    return;
-                }
             }
         }
 
         if (!destinatarioId) {
             await sock.sendMessage(from, {
                 text: '⚠️ Não achei para quem enviar.\n\n' +
-                      'Use: *#pix CHAVE 100*\n' +
-                      'ou marque a pessoa: *#pix @pessoa 100*\n' +
-                      'ou responda a mensagem dela com *#pix 100*'
+                      'Marque a pessoa: *#pix @pessoa 300*\n' +
+                      'ou responda a mensagem dela com *#pix 300*'
             }, { quoted: message });
             return;
         }
