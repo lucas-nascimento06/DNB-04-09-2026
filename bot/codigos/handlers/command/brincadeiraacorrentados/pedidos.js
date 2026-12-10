@@ -167,7 +167,7 @@ export async function tratarAceito(sock, message, from, jid, userId, arg6, arg7)
         );
     }
 
-    // ---------- FOTO/VÍDEO + TEXTO OBRIGATÓRIOS ----------
+    // --------- FOTO/VÍDEO + TEXTO OBRIGATÓRIOS ---------
     const { img } = lerMensagem(message);
 
     if (!img) {
