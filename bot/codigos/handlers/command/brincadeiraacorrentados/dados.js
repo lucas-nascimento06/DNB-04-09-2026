@@ -168,7 +168,7 @@ export async function inscricoesAbertas(grupo = GRUPO_PRINCIPAL) {
     return r.rows[0].inscricoes_abertas;
 }
 
-// Remove quem está inscrito mas NÃO está numa dupla ativa (e os pedidos pendentes dessas pessoas).
+// Remove quem está inscrito mas NUNCA teve dupla (quem já foi liberado fica) e os pedidos pendentes dessas pessoas.
 // Retorna a lista de removidos: [{ userId, jid, nome }]
 export async function removerInscritosSemDupla(grupo = GRUPO_PRINCIPAL) {
     await garantirTabelas();
@@ -182,7 +182,7 @@ export async function removerInscritosSemDupla(grupo = GRUPO_PRINCIPAL) {
              WHERE p.grupo = $1
                AND NOT EXISTS (
                    SELECT 1 FROM damas_acorrentados_duplas d
-                   WHERE d.grupo = p.grupo AND d.ativa
+                   WHERE d.grupo = p.grupo
                      AND (d.user_a = p.user_id OR d.user_b = p.user_id)
                )
              RETURNING p.user_id, p.jid, p.nome`,
@@ -215,7 +215,11 @@ const SELECT_PARTICIPANTE = `
            EXISTS (
                SELECT 1 FROM damas_acorrentados_duplas d
                WHERE d.grupo = p.grupo AND d.ativa AND (d.user_a = p.user_id OR d.user_b = p.user_id)
-           ) AS em_dupla
+           ) AS em_dupla,
+           EXISTS (
+               SELECT 1 FROM damas_acorrentados_duplas d
+               WHERE d.grupo = p.grupo AND (d.user_a = p.user_id OR d.user_b = p.user_id)
+           ) AS ja_teve_dupla
     FROM damas_acorrentados_participantes p`;
 
 const mapParticipante = (r) => r && ({
@@ -223,6 +227,7 @@ const mapParticipante = (r) => r && ({
     jid: r.jid,
     nome: r.nome,
     emDupla: r.em_dupla,
+    jaTeveDupla: r.ja_teve_dupla,
 });
 
 // Insere ou atualiza. Retorna { novo: true/false }
@@ -307,7 +312,7 @@ export async function removerPedido(id) {
 // dupla ATIVA da pessoa (ou null)
 export async function emDupla(grupo, userId) {
     const r = await pool.query(
-        `SELECT user_a, user_b, termina_em FROM damas_acorrentados_duplas
+        `SELECT id, user_a, user_b, termina_em FROM damas_acorrentados_duplas
          WHERE grupo = $1 AND ativa AND (user_a = $2 OR user_b = $2) LIMIT 1`,
         [grupo, userId]
     );
@@ -332,11 +337,13 @@ export async function formarDupla(grupo, a, b, dias) {
             return { ok: false };
         }
 
+        // fim FIXO da brincadeira (CONFIG.FIM_BRINCADEIRA) ou, sem ele, "agora + dias"
+        const fimFixo = CONFIG.FIM_BRINCADEIRA ? new Date(CONFIG.FIM_BRINCADEIRA) : null;
         const ins = await client.query(
             `INSERT INTO damas_acorrentados_duplas (grupo, user_a, user_b, dias, termina_em)
-             VALUES ($1, $2, $3, $4, NOW() + ($4::int * INTERVAL '1 day'))
+             VALUES ($1, $2, $3, $4, COALESCE($5::timestamptz, NOW() + ($4::int * INTERVAL '1 day')))
              RETURNING termina_em`,
-            [grupo, a, b, dias]
+            [grupo, a, b, dias, fimFixo]
         );
         // remove todos os pedidos que envolvem os dois
         await client.query(
@@ -387,11 +394,14 @@ export async function duplasVencidas() {
     return r.rows;
 }
 
+// true se encerrou agora, false se a dupla já estava encerrada (evita avisar duas vezes)
 export async function encerrarDupla(id) {
-    await pool.query(
-        `UPDATE damas_acorrentados_duplas SET ativa = FALSE, encerrada_em = NOW() WHERE id = $1`,
+    const r = await pool.query(
+        `UPDATE damas_acorrentados_duplas SET ativa = FALSE, encerrada_em = NOW()
+         WHERE id = $1 AND ativa RETURNING id`,
         [id]
     );
+    return r.rowCount > 0;
 }
 
 // ===================== LISTA FIXADA =====================

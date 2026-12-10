@@ -9,8 +9,8 @@
 //   #pedido | #np            pedido para ficar acorrentado(a)
 //   #aceito | #na            aceita o pedido
 //   #inscritos | #ni         lista dos participantes e das duplas (texto)
-//   #acorrentados + foto/vídeo   check-in do dia (vai para a sala de check-in)
-//   #acorrentados | #ac      regras (sem foto/vídeo)
+//   #acorrentados + foto/vídeo + texto   check-in do dia (vai para a sala de check-in)
+//   #acorrentados | #ac      regras (comando sozinho, sem foto/vídeo e sem texto)
 //   #acomandos | #acc        comandos
 //   #c | #cumpri | #cumprir  cumpre o desafio ativo
 //   ADM: #ndesafio | #nd, #ndstatus | #nds, #vd [n|todos], #dlista | #dl, #bnz
@@ -92,8 +92,18 @@ export async function tratarAcorrentados(sock, message, from, jid, userId, conte
         if (tem('pedido', 'np')) { await tratarPedido(sock, message, from, jid, userId, texto, ctx); return true; }
         if (tem('aceito', 'na')) { await tratarAceito(sock, message, from, jid, userId, ctx); return true; }
         if (tem('inscritos', 'ni')) { await mostrarLista(sock, message, from); return true; }
-        // #acorrentados COM foto/vídeo = check-in do dia | sem mídia (ou #ac) = regras
-        if (tem('acorrentados') && img) { await tratarCheckin(sock, message, from, jid, userId, img, texto); return true; }
+
+        // #acorrentados sozinho = regras | #acorrentados com mídia OU com texto = tentativa de check-in
+        // (o tratarCheckin exige foto/vídeo + texto e recusa o que vier só com texto ou só com mídia)
+        const textoSemComando = texto
+            .replace(/(^|\s)#acorrentados(?=\s|$)/gi, ' ')
+            .replace(/@\d+/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+        if (tem('acorrentados') && (img || textoSemComando)) {
+            await tratarCheckin(sock, message, from, jid, userId, img, texto);
+            return true;
+        }
         if (tem('acorrentados', 'ac')) { await mostrarRegras(sock, from, message); return true; }
         if (tem('acomandos', 'acc')) { await mostrarComandos(sock, from, message); return true; }
         if (tem('ndesafio', 'nd')) { await tratarDesafio(sock, message, from, jid, userId, img, texto, ownerNumbers); return true; }

@@ -1,15 +1,15 @@
 // bot/codigos/handlers/command/brincadeiraacorrentados/listas.js
-// Lista de participantes (inscritos e duplas acorrentadas, com a data de término).
+// Lista de participantes (inscritos e duplas acorrentadas).
 //  - mostrarLista: resposta aos comandos #inscritos, #ni
 //  - mostrarListaAtualizada: #dlista / #dl (ADM) - envia a lista atualizada no grupo onde foi digitado,
 //    FIXA a nova e REMOVE a antiga
 //  - atualizarListaFixada: a cada mudança, envia a lista nova em GRUPOS_LISTA_FIXADA,
 //    apaga a antiga e fixa a nova
 // A seção INSCRIÇÕES some da lista quando não sobrou ninguém sem dupla (e já existem duplas).
+// Quem já foi liberado (terminou a corrente) NÃO volta para a seção INSCRIÇÕES.
 
 import { listarDuplas, listarParticipantes, obterListaFixada, salvarListaFixada } from './dados.js';
 import { GRUPOS_LISTA_FIXADA, GRUPO_PRINCIPAL } from './config.js';
-import { formatarData } from './utils.js';
 
 const MARCAR_NA_FIXADA = true;         // true = marca todos com @ (notifica o grupo inteiro)
 const DURACAO_FIXO = 7 * 24 * 60 * 60; // segundos (86400 = 24h | 604800 = 7 dias | 2592000 = 30 dias)
@@ -63,15 +63,15 @@ async function montarLista(grupoDados, marcar) {
         return linhas.map((l, i) => `${icone} ${numero(i)}. ${l}`).join('\n');
     };
 
+    // só quem ainda NÃO foi acorrentado: quem já teve dupla (e foi liberado) não volta para a lista
     const inscritos = participantes
-        .filter((p) => !p.emDupla)
+        .filter((p) => !p.emDupla && !p.jaTeveDupla)
         .map((p) => `${p.nome} - zap : ${contato(p.jid, p.userId)}`);
 
     const acorrentados = duplas.map(
         (d) =>
             `${d.nome_a || d.user_a} (${contato(d.jid_a, d.user_a)}) ⛓️ ` +
-            `${d.nome_b || d.user_b} (${contato(d.jid_b, d.user_b)})\n` +
-            `      ⏳ _até ${formatarData(d.termina_em)}_`
+            `${d.nome_b || d.user_b} (${contato(d.jid_b, d.user_b)})`
     );
 
     // se não sobrou ninguém sem dupla (e já existem duplas), a seção INSCRIÇÕES some da lista

@@ -17,16 +17,6 @@ const tag = (jid, userId) => `@${jid ? jid.split('@')[0] : userId}`;
 // linha decorativa de todas as mensagens da brincadeira (pedido, aceite e registros)
 const LINHA_PEDIDO = '────🔒────≽^• ˕ • ྀི≼⋆ ˚｡⋆୨🔑୧⋆ ˚｡⋆';
 
-// "sexta-feira, 11/12 às 13:58" (horário de Fortaleza)
-function formatarTermino(data) {
-    const d = new Date(data);
-    const tz = 'America/Fortaleza';
-    const dia = d.toLocaleDateString('pt-BR', { weekday: 'long', timeZone: tz });
-    const dm = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: tz });
-    const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: tz });
-    return `${dia}, ${dm} às ${hora}`;
-}
-
 // texto da declaração sem o comando e sem as marcações (@), para saber se tem texto de verdade
 const declaracaoSemComando = (texto) =>
     String(texto || '')
@@ -172,7 +162,6 @@ export async function tratarAceito(sock, message, from, jid, userId, arg6, arg7)
         return reply(
             `⛓️ *VOCÊ JÁ ESTÁ ACORRENTADO(A)!* ⛓️\n\n` +
             `🔗 Sua corrente é com *${tag(parceiroJid, parceiroId)}* 🔗\n\n` +
-            `⏳ *TÉRMINO:* ${formatarTermino(duplaAtual.termina_em)}\n\n` +
             `${LINHA_PEDIDO}`,
             [parceiroJid]
         );
@@ -210,21 +199,19 @@ export async function tratarAceito(sock, message, from, jid, userId, arg6, arg7)
         return reply('⛓️ Essa pessoa já está acorrentada com outra pessoa.');
     }
 
-    const { ok, terminaEm } = await formarDupla(from, pedido.de, userId, CONFIG.DIAS_ACORRENTADOS);
+    const { ok } = await formarDupla(from, pedido.de, userId, CONFIG.DIAS_ACORRENTADOS);
     if (!ok) return reply('⛓️ Não foi possível acorrentar: um dos dois já está em outra dupla.');
 
     const pA = await buscarParticipante(from, pedido.de);
     const jidEu = eu.jid || jid;
     const mentions = [pA?.jid, jidEu].filter(Boolean);
-    const fim = formatarTermino(terminaEm);
 
     await reply(
         `╭━━━ 🔒 ⫘⫘⫘ 🔑 ━━━╮\n` +
         `⛓️ *NOVOS ACORRENTADOS!* ⛓️\n` +
         `╰━━━ 🔑 ⫘⫘⫘ 🔒 ━━━╯\n\n` +
         `🔗 *${tag(pA?.jid, pedido.de)}* + *${tag(jidEu, userId)}* 🔗\n\n` +
-        `⚡ A conexão foi confirmada! Agora são *${CONFIG.DIAS_ACORRENTADOS} DIAS* acorrentados, com muita diversão, desafios e aventuras! 🎉\n\n` +
-        `⏳ *TÉRMINO:* ${fim}\n\n` +
+        `⚡ A conexão foi confirmada! Agora vocês estão acorrentados, com muita diversão, desafios e aventuras! 🎉\n\n` +
         `${LINHA_PEDIDO}`,
         mentions
     );
@@ -241,8 +228,7 @@ export async function tratarAceito(sock, message, from, jid, userId, arg6, arg7)
                 `${LINHA_PEDIDO}\n\n` +
                 `⛓️ *NOVA DUPLA ACORRENTADA!* ⛓️\n\n` +
                 `⚡ ${tag(pA?.jid, pedido.de)} ⛓️ ${tag(jidEu, userId)} ⚡\n\n` +
-                `⏳ *TERMINA EM:* ${fim}\n\n` +
-                `🔐 *${CONFIG.DIAS_ACORRENTADOS} DIAS DE AVENTURAS COMEÇAM AGORA!* 🔐`,
+                `🔐 *AS AVENTURAS COMEÇAM AGORA!* 🔐`,
             mentions,
         });
     } catch (e) {

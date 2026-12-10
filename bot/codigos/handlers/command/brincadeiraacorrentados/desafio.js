@@ -21,6 +21,7 @@ import pool from '../../../../../db.js';
 import { GRUPO_MODERACAO, GRUPO_PRINCIPAL, GRUPO_CHECKIN, CONFIG } from './config.js';
 import { extractDigits } from './utils.js';
 import { buscarParticipante, emDupla, listarDuplas } from './dados.js';
+import { liberarDupla } from './fim.js';
 
 const APAGAR_ORIGINAL = true;            // apaga a mensagem original do ADM depois de repostar (bot precisa ser admin)
 const EXIGIR_TEXTO_NO_CUMPRI = false;    // true = #c só vale se tiver texto junto da foto/vídeo
@@ -31,6 +32,11 @@ const THUMB_FOTO = true;
 const THUMB_VIDEO = true;
 const TAMANHO_THUMB = 256;
 const NUMERO_NO_RODAPE = false;          // true = acrescenta "_🎯 Desafio N_" no fim do poster
+
+// ---- horário do #c ----
+const CUMPRI_SO_NO_DIA_DO_DESAFIO = true;       // true = o #c só vale no dia em que o desafio foi postado (ex.: desafio 1 na quinta)
+const BLOQUEAR_CUMPRI_ANTES_DA_HORA = true;   // true = #c antes das 18h recebe um aviso e NÃO é registrado
+const HORA_LIBERAR_CUMPRI = 18;               // a partir de que hora (Fortaleza) o #c passa a valer
 
 // ---- check-in (#acorrentados + foto/vídeo) ----
 const RESPONDER_CHECKIN = true;          // bot responde "check-in registrado" no grupo principal
@@ -211,7 +217,7 @@ async function criarDesafio(grupo, numero, texto, tipoMidia) {
 
 async function desafioAtivo(grupo) {
     const r = await pool.query(
-        `SELECT id, numero, texto, ativo FROM damas_acorrentados_desafios
+        `SELECT id, numero, texto, ativo, criado_em FROM damas_acorrentados_desafios
          WHERE grupo = $1 AND ativo ORDER BY id DESC LIMIT 1`,
         [grupo]
     );
@@ -331,6 +337,30 @@ async function salvarCheckinMsgId(destino, desafioId, msgId) {
 // ===================== HELPERS =====================
 const tag = (jid, userId) => `@${jid ? jid.split('@')[0] : userId}`;
 
+// dia (AAAA-MM-DD) de uma data, no fuso de Fortaleza
+function diaEmFortaleza(data) {
+    return new Intl.DateTimeFormat('en-CA', {
+        year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'America/Fortaleza',
+    }).format(new Date(data));
+}
+
+// "quinta-feira, 10/12" (Fortaleza)
+function diaSemanaFortaleza(data) {
+    const d = new Date(data);
+    const tz = 'America/Fortaleza';
+    const dia = d.toLocaleDateString('pt-BR', { weekday: 'long', timeZone: tz });
+    const dm = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: tz });
+    return `${dia}, ${dm}`;
+}
+
+// hora cheia atual (0-23) em Fortaleza
+function horaEmFortaleza() {
+    const h = new Intl.DateTimeFormat('en-GB', {
+        hour: '2-digit', hour12: false, timeZone: 'America/Fortaleza',
+    }).format(new Date());
+    return Number(h) % 24;
+}
+
 const limparComando = (texto, cmds) =>
     String(texto || '')
         .replace(new RegExp(`(^|\\s)#(${cmds.join('|')})(?=\\s|$)`, 'gi'), ' ')
@@ -421,11 +451,20 @@ export async function tratarDesafio(sock, message, from, jid, userId, img, texto
 
     // MENSAGEM 3: regras (em resposta ao poster; não marca ninguém)
     const blocoRegras =
-        `📋 *COMO CUMPRIR O DESAFIO ${numero}*\n\n` +
-        `📸 Cada pessoa da dupla deve enviar uma *foto ou vídeo acompanhado do texto*. *É OBRIGATÓRIO!* Não aceitaremos participações apenas com texto.\n\n` +
-        `🤖 *Fiquem atentos ao comando do bot!* Sigam exatamente as instruções para que a participação seja validada. Qualquer dúvida, chamem um ADM!\n\n` +
-        `✨ *Capriche nos desafios!* Queremos ver montagens e colagens lindas, feitas com carinho e criatividade!\n\n` +
-        `✅ No final da postagem, coloquem *#c* para confirmar que realizaram o desafio ${numero}!`;
+        `📋 *COMO CUMPRIR O DESAFIO ${numero}* ⛓️💘\n\n` +
+        `📸 *DURANTE O DIA:*\n` +
+        `Cada integrante da dupla deverá enviar fotos ou vídeos acompanhados de um pequeno texto, mostrando como está sendo a aventura de vocês acorrentados no local determinado pelo desafio.\n\n` +
+        `🚨 *ATENÇÃO:* Fotos ou vídeos são obrigatórios! Não serão aceitas participações somente com textos.\n\n` +
+        `🔖 *NAS POSTAGENS DURANTE O DIA:*\n` +
+        `Todas as publicações feitas ao longo do desafio deverão terminar com o comando \`#acorrentados\`.\n\n` +
+        `🕕 *ÀS 18H – POSTAGEM FINAL:*\n` +
+        `A partir das 18h, cada um da dupla deverá reunir os melhores momentos da aventura em uma colagem de fotos ou em um vídeo, mostrando como foi a experiência de vocês.\n\n` +
+        `✅ *CONFIRMAÇÃO DO DESAFIO:*\n` +
+        `Na postagem final das 18h, coloquem o comando \`#c\` para registrar e confirmar a conclusão do *DESAFIO ${numero}*.\n\n` +
+        `💡 *Resumindo:*\n\n` +
+        `* Durante o dia: fotos ou vídeos + texto + \`#acorrentados\`.\n` +
+        `* A partir das 18h: colagem ou vídeo com os melhores momentos + \`#c\`.\n\n` +
+        `🔥⛓️ *ENTREM NA BRINCADEIRA, USEM A CRIATIVIDADE E MOSTREM QUE ESSA DUPLA ESTÁ ACORRENTADA ATÉ NA DIVERSÃO!* 💘`;
 
     const rodape = NUMERO_NO_RODAPE ? `_🎯 Desafio ${numero}_` : '';
     const legenda = [conteudo, rodape].filter(Boolean).join('\n\n');
@@ -484,14 +523,27 @@ export async function tratarCheckin(sock, message, from, jid, userId, img, texto
     const desafio = await desafioAtivo(from);
     if (!desafio) return reply('🤔 Não há nenhum desafio ativo agora. Aguarde o ADM postar.');
 
+    // FOTO/VÍDEO + TEXTO são OBRIGATÓRIOS: só texto, ou só mídia, nunca é aceito
     if (!img) {
-        return reply(`📸 Envie uma *foto* ou *vídeo* com um texto e termine a descrição com *#acorrentados* (desafio ${desafio.numero}).`);
+        return reply(
+            `🚫 *CHECK-IN NÃO REALIZADO!* 🚫\n\n` +
+            `⚠️ É *OBRIGATÓRIO* enviar uma *foto ou vídeo* junto com o texto. Check-ins apenas com texto *não são aceitos*.\n\n` +
+            `📸 Envie a *foto ou vídeo*, escreva um texto na descrição e termine com *#acorrentados* (desafio ${desafio.numero}).`
+        );
+    }
+
+    const conteudo = limparComando(texto, ['acorrentados']);
+    if (!conteudo.replace(/@\d+/g, ' ').trim()) {
+        return reply(
+            `🚫 *CHECK-IN NÃO REALIZADO!* 🚫\n\n` +
+            `⚠️ Você enviou a mídia, mas faltou o *texto*. Check-ins sem texto *não são aceitos*.\n\n` +
+            `✍️ Escreva na descrição da foto/vídeo e termine com *#acorrentados*.`
+        );
     }
 
     const buffer = await baixarMidia(message);
     if (!buffer) return reply('⚠️ Não consegui baixar sua mídia. Envie de novo.');
 
-    const conteudo = limparComando(texto, ['acorrentados']);
     const postagem = await registrarCheckin(desafio.id, from, userId, conteudo);
 
     const parceiroId = dupla.user_a === userId ? dupla.user_b : dupla.user_a;
@@ -555,6 +607,26 @@ export async function tratarCumpri(sock, message, from, jid, userId, img, texto)
 
     if (await jaCumpriu(desafio.id, userId)) return reply(`✅ Você já cumpriu o desafio ${desafio.numero}!`);
 
+    // o #c só vale no DIA em que o desafio foi postado (das 18h às 23h59 desse dia)
+    if (CUMPRI_SO_NO_DIA_DO_DESAFIO && desafio.criado_em &&
+        diaEmFortaleza(desafio.criado_em) !== diaEmFortaleza(new Date())) {
+        return reply(
+            `⌛ *PRAZO ENCERRADO!* ⌛\n\n` +
+            `O *desafio ${desafio.numero}* valia só em *${diaSemanaFortaleza(desafio.criado_em)}* (das ${HORA_LIBERAR_CUMPRI}h às 23h59). Esse dia já passou.\n\n` +
+            `Aguarde o ADM postar o próximo desafio. ⛓️`
+        );
+    }
+
+    // antes das 18h o #c não vale: avisa e não registra nada
+    if (BLOQUEAR_CUMPRI_ANTES_DA_HORA && horaEmFortaleza() < HORA_LIBERAR_CUMPRI) {
+        return reply(
+            `⏳ *AINDA NÃO É HORA DO #c!* ⏳\n\n` +
+            `O comando *#c* só vale a partir das *${HORA_LIBERAR_CUMPRI}h*, na postagem final do desafio ${desafio.numero}.\n\n` +
+            `📸 Durante o dia, mostre o andamento com *foto ou vídeo + texto + #acorrentados*.\n` +
+            `🕕 Depois das ${HORA_LIBERAR_CUMPRI}h, envie a colagem ou o vídeo com os melhores momentos + *#c*. ⛓️`
+        );
+    }
+
     if (!img) {
         return reply(`📸 Envie uma *foto* ou *vídeo* com um texto e termine a descrição com *#c* (desafio ${desafio.numero}).`);
     }
@@ -615,6 +687,23 @@ export async function tratarCumpri(sock, message, from, jid, userId, img, texto)
     }
 
     await atualizarStatusDesafio(sock, from);
+
+    // DESAFIO FINAL cumprido pelos DOIS da dupla: a corrente acaba e a dupla é liberada
+    if (desafio.numero === CONFIG.DESAFIO_FINAL && parceiroCumpriu) {
+        try {
+            const euEhA = dupla.user_a === userId;
+            await liberarDupla(sock, {
+                id: dupla.id,
+                grupo: from,
+                user_a: dupla.user_a,
+                user_b: dupla.user_b,
+                jid_a: euEhA ? jidEu : jidParceiro,
+                jid_b: euEhA ? jidParceiro : jidEu,
+            });
+        } catch (e) {
+            console.error('[acorrentados] erro ao liberar a dupla após o desafio final:', e.message);
+        }
+    }
 }
 
 // ===================== #ndstatus | #nds (ADM) =====================
