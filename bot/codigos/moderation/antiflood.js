@@ -159,7 +159,10 @@ export const CONFIG = {
         'sn sa sortearnatal sortearano sortearanonovo tirarnatal tirarano ' +
         // Desafio do Namoro (ndesafio/nd = ADM, cumpri/cumprir/c = casais, ndstatus/nds = ADM, vd = ADM, dlista/dl = ADM)
         // bnz = ADM, limpa e zera toda a brincadeira do namoro
-        'ndesafio nd cumpri cumprir ndstatus nds vd dlista dl bnz')
+        'ndesafio nd cumpri cumprir ndstatus nds vd dlista dl bnz ' +
+        // Acorrentados (ADM): fecharinscricoes/fecharins = encerra as inscrições | abririnscricoes/abririns = reabre
+        // limparinscritos/limparins = remove da lista quem está inscrito e não tem dupla
+        'fecharinscricoes fecharins abririnscricoes abririns limparinscritos limparins')
             .split(' ').map(c => '#' + c),
         '!gado', '!bebado',
     ],

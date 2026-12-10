@@ -9,10 +9,12 @@
 //   #pedido | #np            pedido para ficar acorrentado(a)
 //   #aceito | #na            aceita o pedido
 //   #inscritos | #ni         lista dos participantes e das duplas (texto)
-//   #acorrentados | #ac      regras
+//   #acorrentados + foto/vídeo   check-in do dia (vai para a sala de check-in)
+//   #acorrentados | #ac      regras (sem foto/vídeo)
 //   #acomandos | #acc        comandos
 //   #c | #cumpri | #cumprir  cumpre o desafio ativo
 //   ADM: #ndesafio | #nd, #ndstatus | #nds, #vd [n|todos], #dlista | #dl, #bnz
+//   ADM: #fecharinscricoes | #fecharins, #abririnscricoes | #abririns, #limparinscritos | #limparins
 
 import { CONFIG, GRUPOS_PERMITIDOS, GRUPO_MODERACAO } from './config.js';
 import { lerMensagem, temComando } from './utils.js';
@@ -21,8 +23,9 @@ import { tratarEntrar } from './inscricao.js';
 import { tratarPedido, tratarAceito } from './pedidos.js';
 import { mostrarLista, mostrarListaAtualizada } from './listas.js';
 import { mostrarRegras, mostrarComandos, mostrarFicha } from './regras.js';
-import { tratarDesafio, tratarCumpri, tratarStatusDesafio, tratarVerDesafio } from './desafio.js';
+import { tratarDesafio, tratarCumpri, tratarStatusDesafio, tratarVerDesafio, tratarCheckin } from './desafio.js';
 import { tratarLimpeza } from './limpeza.js';
+import { tratarAbrirFecharInscricoes, tratarLimparInscritos } from './inscricoesAdmin.js';
 import { iniciarVerificadorFim } from './fim.js';
 
 // true = mostra no console tudo que chega com "#" (útil para descobrir por que um comando não responde)
@@ -55,7 +58,10 @@ export async function tratarAcorrentados(sock, message, from, jid, userId, conte
     const ehDl = tem('dlista', 'dl');
     const ehNds = tem('ndstatus', 'nds');
     const ehBnz = tem('bnz');
-    const adminNaSalinha = ehVd || ehDl || ehNds || ehBnz;
+    const ehAbrirIns = tem('abririnscricoes', 'abririns');
+    const ehFecharIns = tem('fecharinscricoes', 'fecharins');
+    const ehLimparIns = tem('limparinscritos', 'limparins');
+    const adminNaSalinha = ehVd || ehDl || ehNds || ehBnz || ehAbrirIns || ehFecharIns || ehLimparIns;
 
     const ehComando =
         adminNaSalinha ||
@@ -74,6 +80,9 @@ export async function tratarAcorrentados(sock, message, from, jid, userId, conte
         if (ehDl) { await mostrarListaAtualizada(sock, message, from); return true; }
         if (ehNds) { await tratarStatusDesafio(sock, message, from, jid, userId, ownerNumbers); return true; }
         if (ehBnz) { await tratarLimpeza(sock, message, from, jid, userId, ownerNumbers); return true; }
+        if (ehAbrirIns) { await tratarAbrirFecharInscricoes(sock, message, from, jid, userId, ownerNumbers, true); return true; }
+        if (ehFecharIns) { await tratarAbrirFecharInscricoes(sock, message, from, jid, userId, ownerNumbers, false); return true; }
+        if (ehLimparIns) { await tratarLimparInscritos(sock, message, from, jid, userId, ownerNumbers); return true; }
 
         // daqui para baixo, só no grupo principal
         if (!liberado) return false;
@@ -83,6 +92,8 @@ export async function tratarAcorrentados(sock, message, from, jid, userId, conte
         if (tem('pedido', 'np')) { await tratarPedido(sock, message, from, jid, userId, texto, ctx); return true; }
         if (tem('aceito', 'na')) { await tratarAceito(sock, message, from, jid, userId, ctx); return true; }
         if (tem('inscritos', 'ni')) { await mostrarLista(sock, message, from); return true; }
+        // #acorrentados COM foto/vídeo = check-in do dia | sem mídia (ou #ac) = regras
+        if (tem('acorrentados') && img) { await tratarCheckin(sock, message, from, jid, userId, img, texto); return true; }
         if (tem('acorrentados', 'ac')) { await mostrarRegras(sock, from, message); return true; }
         if (tem('acomandos', 'acc')) { await mostrarComandos(sock, from, message); return true; }
         if (tem('ndesafio', 'nd')) { await tratarDesafio(sock, message, from, jid, userId, img, texto, ownerNumbers); return true; }

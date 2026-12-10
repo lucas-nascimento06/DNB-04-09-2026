@@ -7,6 +7,10 @@ export const GRUPO_PRINCIPAL = '120363412511975026@g.us';
 // salinha de acompanhamento (moderação): recebe a lista fixada, os registros e o status dos desafios
 export const GRUPO_MODERACAO = '120363431190694771@g.us';
 
+// sala dos check-ins do dia (#acorrentados + foto/vídeo) e da lista "POSTAGENS DO DIA".
+// Por enquanto é a mesma salinha; para separar, troque pelo ID de outro grupo (o bot precisa estar nele).
+export const GRUPO_CHECKIN = GRUPO_MODERACAO;
+
 // grupos onde os comandos da brincadeira funcionam
 export const GRUPOS_PERMITIDOS = [GRUPO_PRINCIPAL];
 

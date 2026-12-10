@@ -5,6 +5,7 @@
 //    FIXA a nova e REMOVE a antiga
 //  - atualizarListaFixada: a cada mudança, envia a lista nova em GRUPOS_LISTA_FIXADA,
 //    apaga a antiga e fixa a nova
+// A seção INSCRIÇÕES some da lista quando não sobrou ninguém sem dupla (e já existem duplas).
 
 import { listarDuplas, listarParticipantes, obterListaFixada, salvarListaFixada } from './dados.js';
 import { GRUPOS_LISTA_FIXADA, GRUPO_PRINCIPAL } from './config.js';
@@ -73,14 +74,16 @@ async function montarLista(grupoDados, marcar) {
             `      ⏳ _até ${formatarData(d.termina_em)}_`
     );
 
+    // se não sobrou ninguém sem dupla (e já existem duplas), a seção INSCRIÇÕES some da lista
+    const mostrarInscricoes = inscritos.length > 0 || acorrentados.length === 0;
+    const blocoInscricoes = mostrarInscricoes
+        ? `╭━━━ 🔓 INSCRIÇÕES 🔓 ━━━╮\n${numerar(inscritos, ICONE_INSCRITOS)}\n╰━━━━━━━━━━━━━━━━━━╯\n\n`
+        : '';
+
     const texto =
 `${CABECALHO}
 
-╭━━━ 🔓 INSCRIÇÕES 🔓 ━━━╮
-${numerar(inscritos, ICONE_INSCRITOS)}
-╰━━━━━━━━━━━━━━━━━━╯
-
-⛓️🔒 *DUPLAS ACORRENTADAS* 🔒⛓️
+${blocoInscricoes}⛓️🔒 *DUPLAS ACORRENTADAS* 🔒⛓️
 
 ╭━━━ 🔗 DUPLAS 🔗 ━━━╮
 ${numerar(acorrentados, ICONE_DUPLAS)}

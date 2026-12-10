@@ -1,6 +1,8 @@
 // bot/codigos/handlers/command/brincadeiraacorrentados/desafio.js
 // Desafios dos acorrentados (1 a CONFIG.LIMITE_DESAFIOS desafios, numerados):
 //  - #ndesafio | #nd  (ADM)  -> posta o desafio N (poster) e, em resposta a ele, as duplas + as regras
+//  - #acorrentados + foto/vídeo -> CHECK-IN do dia (não conta como cumprido; vai para a sala de check-in
+//                                  e a lista "POSTAGENS DO DIA" é reenviada)
 //  - #cumpri | #cumprir | #c -> cada pessoa da dupla envia foto/vídeo + texto + #c (vale para o desafio ativo)
 //  - #ndstatus | #nds (ADM)  -> reenvia a lista de status do desafio ativo na salinha de acompanhamento
 //  - #vd (ADM)               -> status do desafio ativo | #vd 2 -> desafio 2 | #vd todos -> resumo geral
@@ -16,19 +18,26 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { Jimp } from 'jimp';
 import pool from '../../../../../db.js';
-import { GRUPO_MODERACAO, GRUPO_PRINCIPAL, CONFIG } from './config.js';
+import { GRUPO_MODERACAO, GRUPO_PRINCIPAL, GRUPO_CHECKIN, CONFIG } from './config.js';
 import { extractDigits } from './utils.js';
 import { buscarParticipante, emDupla, listarDuplas } from './dados.js';
 
 const APAGAR_ORIGINAL = true;            // apaga a mensagem original do ADM depois de repostar (bot precisa ser admin)
 const EXIGIR_TEXTO_NO_CUMPRI = false;    // true = #c só vale se tiver texto junto da foto/vídeo
-const LIMITE_LEGENDA = 800;              // máximo de caracteres do texto do #c repassado à moderação
+const LIMITE_LEGENDA = 800;              // máximo de caracteres do texto do #c / check-in repassado à sala
 const FIXAR_STATUS = true;               // a lista do desafio ativo fica fixada na salinha
 const DURACAO_FIXO = 7 * 24 * 60 * 60;   // segundos
 const THUMB_FOTO = true;
 const THUMB_VIDEO = true;
 const TAMANHO_THUMB = 256;
 const NUMERO_NO_RODAPE = false;          // true = acrescenta "_🎯 Desafio N_" no fim do poster
+
+// ---- check-in (#acorrentados + foto/vídeo) ----
+const RESPONDER_CHECKIN = true;          // bot responde "check-in registrado" no grupo principal
+const FIXAR_LISTA_CHECKIN = false;       // a lista do dia não precisa ser fixada (ela já fica sempre no fim da sala)
+const MARCAR_NA_LISTA_CHECKIN = false;   // false = só o nome (não notifica ninguém a cada postagem)
+const LIMITE_RESUMO_CHECKIN = 45;        // caracteres do texto de cada postagem na lista do dia
+const SEPARADOR_CHECKIN = '⫘⫘⫘⫘⫘⫘⫘⫘⫘⫘⫘⫘⫘⫘';   // linha entre os blocos da resposta do check-in
 
 const PASTA_IMAGENS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'imagens');
 
@@ -151,6 +160,33 @@ export async function garantirTabelasDesafio() {
         )
     `);
 
+    // check-ins do dia (várias por pessoa, sem UNIQUE)
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS damas_acorrentados_checkins (
+            id         BIGSERIAL   PRIMARY KEY,
+            desafio_id BIGINT      NOT NULL,
+            grupo      TEXT        NOT NULL,
+            user_id    TEXT        NOT NULL,
+            texto      TEXT,
+            criado_em  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_damas_acorrentados_checkins_desafio
+        ON damas_acorrentados_checkins (desafio_id, user_id)
+    `);
+
+    // ID da lista "POSTAGENS DO DIA" mais recente (1 por desafio e destino)
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS damas_acorrentados_checkin_msgs (
+            destino       TEXT        NOT NULL,
+            desafio_id    BIGINT      NOT NULL,
+            msg_id        TEXT        NOT NULL,
+            atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            PRIMARY KEY (destino, desafio_id)
+        )
+    `);
+
     tabelasProntas = true;
 }
 
@@ -234,6 +270,58 @@ async function obterStatusMsgId(destino, desafioId) {
 async function salvarStatusMsgId(destino, desafioId, msgId) {
     await pool.query(
         `INSERT INTO damas_acorrentados_status_msgs (destino, desafio_id, msg_id)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (destino, desafio_id) DO UPDATE SET msg_id = EXCLUDED.msg_id, atualizado_em = NOW()`,
+        [destino, desafioId, msgId]
+    );
+}
+
+// ---- check-ins ----
+
+// registra o check-in e devolve quantas postagens a pessoa já tem neste desafio
+async function registrarCheckin(desafioId, grupo, userId, texto) {
+    await pool.query(
+        `INSERT INTO damas_acorrentados_checkins (desafio_id, grupo, user_id, texto) VALUES ($1, $2, $3, $4)`,
+        [desafioId, grupo, userId, texto || null]
+    );
+    const r = await pool.query(
+        `SELECT COUNT(*)::int AS n FROM damas_acorrentados_checkins WHERE desafio_id = $1 AND user_id = $2`,
+        [desafioId, userId]
+    );
+    return r.rows[0].n;
+}
+
+// postagens de HOJE (horário de Fortaleza), da mais antiga para a mais nova, agrupadas por pessoa
+// Map(user_id -> [{ hora: 'HH:MM', texto }])
+async function checkinsDeHoje(desafioId) {
+    const r = await pool.query(
+        `SELECT user_id, texto,
+                to_char(criado_em AT TIME ZONE 'America/Fortaleza', 'HH24:MI') AS hora
+         FROM damas_acorrentados_checkins
+         WHERE desafio_id = $1
+           AND (criado_em AT TIME ZONE 'America/Fortaleza')::date = (NOW() AT TIME ZONE 'America/Fortaleza')::date
+         ORDER BY criado_em`,
+        [desafioId]
+    );
+    const porPessoa = new Map();
+    for (const x of r.rows) {
+        if (!porPessoa.has(x.user_id)) porPessoa.set(x.user_id, []);
+        porPessoa.get(x.user_id).push({ hora: x.hora, texto: x.texto });
+    }
+    return porPessoa;
+}
+
+async function obterCheckinMsgId(destino, desafioId) {
+    const r = await pool.query(
+        `SELECT msg_id FROM damas_acorrentados_checkin_msgs WHERE destino = $1 AND desafio_id = $2`,
+        [destino, desafioId]
+    );
+    return r.rows[0]?.msg_id || null;
+}
+
+async function salvarCheckinMsgId(destino, desafioId, msgId) {
+    await pool.query(
+        `INSERT INTO damas_acorrentados_checkin_msgs (destino, desafio_id, msg_id)
          VALUES ($1, $2, $3)
          ON CONFLICT (destino, desafio_id) DO UPDATE SET msg_id = EXCLUDED.msg_id, atualizado_em = NOW()`,
         [destino, desafioId, msgId]
@@ -382,6 +470,76 @@ export async function tratarDesafio(sock, message, from, jid, userId, img, texto
     console.log(`[acorrentados] desafio ${numero} postado (id ${desafioId})`);
 }
 
+// ===================== #acorrentados + foto/vídeo = CHECK-IN =====================
+// Postagem do andamento durante o dia. NÃO conta como desafio cumprido (isso é só com o #c).
+export async function tratarCheckin(sock, message, from, jid, userId, img, texto) {
+    const reply = (t, mentions = []) => sock.sendMessage(from, { text: t, mentions }, { quoted: message });
+
+    await garantirTabelasDesafio();
+
+    const eu = await buscarParticipante(from, userId);
+    const dupla = await emDupla(from, userId);
+    if (!eu || !dupla) return reply('⛓️ Só quem está acorrentado(a) na brincadeira pode fazer check-in.');
+
+    const desafio = await desafioAtivo(from);
+    if (!desafio) return reply('🤔 Não há nenhum desafio ativo agora. Aguarde o ADM postar.');
+
+    if (!img) {
+        return reply(`📸 Envie uma *foto* ou *vídeo* com um texto e termine a descrição com *#acorrentados* (desafio ${desafio.numero}).`);
+    }
+
+    const buffer = await baixarMidia(message);
+    if (!buffer) return reply('⚠️ Não consegui baixar sua mídia. Envie de novo.');
+
+    const conteudo = limparComando(texto, ['acorrentados']);
+    const postagem = await registrarCheckin(desafio.id, from, userId, conteudo);
+
+    const parceiroId = dupla.user_a === userId ? dupla.user_b : dupla.user_a;
+    const parceiro = await buscarParticipante(from, parceiroId);
+    const jidEu = eu.jid || jid;
+    const jidParceiro = parceiro?.jid || null;
+    const tagEu = tag(jidEu, userId);
+    const tagParceiro = tag(jidParceiro, parceiroId);
+
+    // número da dupla = posição na lista (igual ao da lista de status)
+    const duplas = await listarDuplas(from);
+    const idx = duplas.findIndex((c) => c.user_a === userId || c.user_b === userId);
+    const linhaDupla = idx >= 0 ? `⛓️ *Dupla ${idx + 1}*\n` : '';
+
+    if (RESPONDER_CHECKIN) {
+        await reply(
+            `📥 ${tagEu}, check-in registrado! (Postagem ${postagem})\n` +
+            `${SEPARADOR_CHECKIN}\n` +
+            `📸 No final do dia, juntem todas as fotos e montem uma colagem ou façam um vídeo com os melhores momentos do desafio.\n` +
+            `${SEPARADOR_CHECKIN}\n` +
+            `🕕 A partir das 18h, faça a postagem marcando seu parceiro(a) com o @ e coloquem o comando #c no final.\n` +
+            `${SEPARADOR_CHECKIN}\n` +
+            `✅ Assim, o desafio do dia será cumprido e registrado na sala de check-in dos ACORRENTADOS! ⛓️❤️`,
+            [jidEu].filter(Boolean)
+        );
+    }
+
+    // encaminha a postagem para a sala de check-in
+    let legenda =
+        `📌 *CHECK-IN • DESAFIO ${desafio.numero}*\n${linhaDupla}` +
+        `${tagEu} ⛓️ ${tagParceiro}\nPostagem ${postagem} de ${tagEu}`;
+    if (conteudo) {
+        legenda += `\n\n📝 ${conteudo.length > LIMITE_LEGENDA ? conteudo.slice(0, LIMITE_LEGENDA) + '…' : conteudo}`;
+    }
+    try {
+        await enviarMidiaComThumb(
+            sock,
+            GRUPO_CHECKIN,
+            montarMidia(img, buffer, legenda, [jidEu, jidParceiro].filter(Boolean))
+        );
+    } catch (e) {
+        console.error('[acorrentados] erro ao enviar check-in:', e.message);
+    }
+
+    // a lista "POSTAGENS DO DIA" é reenviada DEPOIS do check-in, então fica sempre por último
+    await atualizarListaCheckin(sock, from);
+}
+
 // ===================== #cumpri | #cumprir | #c =====================
 export async function tratarCumpri(sock, message, from, jid, userId, img, texto) {
     const reply = (t, mentions = []) => sock.sendMessage(from, { text: t, mentions }, { quoted: message });
@@ -433,11 +591,16 @@ export async function tratarCumpri(sock, message, from, jid, userId, img, texto)
         );
     }
 
+    // número da dupla = posição na lista (igual ao da lista de status)
+    const duplas = await listarDuplas(from);
+    const idx = duplas.findIndex((c) => c.user_a === userId || c.user_b === userId);
+    const linhaDupla = idx >= 0 ? `⛓️ *Dupla ${idx + 1}*\n` : '';
+
     // envia para a salinha de acompanhamento: mídia + frase (com o número do desafio)
     const linhaParceiro = parceiroCumpriu
         ? `🎉 A dupla completou o desafio! (${tagParceiro} já tinha cumprido)`
         : `Falta ${tagParceiro}`;
-    let legenda = `🎯 *DESAFIO ${desafio.numero}*\n${tagEu} mandou seu desafio ✅\n${linhaParceiro}`;
+    let legenda = `🎯 *DESAFIO ${desafio.numero} — CUMPRIDO ✅*\n${linhaDupla}${tagEu} mandou seu desafio\n${linhaParceiro}`;
     if (conteudo) {
         legenda += `\n\n📝 ${conteudo.length > LIMITE_LEGENDA ? conteudo.slice(0, LIMITE_LEGENDA) + '…' : conteudo}`;
     }
@@ -530,8 +693,8 @@ async function montarStatus(grupoDados, desafio) {
     };
     const linha = (j, id) =>
         cumpridos.has(id)
-            ? `🟢 ${contato(j, id)} — desafio cumprido 💚`
-            : `🔴 ${contato(j, id)} — desafio pendente ❤️`;
+            ? `🟢 ${contato(j, id)} — desafio cumprido`
+            : `🔴 ${contato(j, id)} — desafio pendente`;
 
     const completas = duplas.filter((c) => cumpridos.has(c.user_a) && cumpridos.has(c.user_b)).length;
 
@@ -613,4 +776,81 @@ async function enviarStatus(sock, grupoDados, destino) {
         try { await sock.sendMessage(destino, { pin: enviada.key, type: 1, time: DURACAO_FIXO }); }
         catch (e) { console.error(`[acorrentados] não consegui fixar o status em ${destino} (o bot é admin?):`, e.message); }
     }
+}
+
+// ===================== LISTA "POSTAGENS DO DIA" (SALA DE CHECK-IN) =====================
+async function montarListaCheckin(grupoDados, desafio) {
+    const [duplas, hoje] = await Promise.all([listarDuplas(grupoDados), checkinsDeHoje(desafio.id)]);
+
+    const mentions = [];
+    const contato = (j, id, nome) => {
+        if (MARCAR_NA_LISTA_CHECKIN) {
+            if (j) { mentions.push(j); return `@${j.split('@')[0]}`; }
+            return `@${id}`;
+        }
+        return nome || id;
+    };
+
+    const resumo = (t) => {
+        const s = String(t || '').replace(/\s+/g, ' ').trim();
+        if (!s) return '(sem texto)';
+        return s.length > LIMITE_RESUMO_CHECKIN ? s.slice(0, LIMITE_RESUMO_CHECKIN) + '…' : s;
+    };
+
+    const bloco = (j, id, nome) => {
+        const posts = hoje.get(id) || [];
+        const cab = `👤 ${contato(j, id, nome)}`;
+        if (!posts.length) return `${cab}\n   ⚪ ainda não postou`;
+        return `${cab}\n` + posts.map((p, i) => `   ${i + 1}. ${p.hora} — ${resumo(p.texto)}`).join('\n');
+    };
+
+    const pessoas = duplas.flatMap((c) => [c.user_a, c.user_b]);
+    const postaram = pessoas.filter((id) => hoje.has(id)).length;
+    const totalPostagens = [...hoje.values()].reduce((s, a) => s + a.length, 0);
+    const data = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Fortaleza' });
+
+    const blocos = duplas.map((c, i) =>
+        `⛓️ *Dupla ${i + 1}*\n${bloco(c.jid_a, c.user_a, c.nome_a)}\n${bloco(c.jid_b, c.user_b, c.nome_b)}`
+    );
+
+    const texto =
+        `📸 *POSTAGENS DO DIA*\n*DESAFIO ${desafio.numero}* • 📅 ${data}\n` +
+        `📝 ${totalPostagens} ${totalPostagens === 1 ? 'postagem' : 'postagens'} • ✅ *${postaram}* de *${pessoas.length}* pessoas já postaram\n\n` +
+        (blocos.length ? blocos.join('\n\n') : 'Nenhuma dupla acorrentada ainda.');
+
+    return { texto, mentions };
+}
+
+async function enviarListaCheckin(sock, grupoDados, destino) {
+    const desafio = await desafioAtivo(grupoDados);
+    if (!desafio) return;
+    const lista = await montarListaCheckin(grupoDados, desafio);
+
+    // 1) remove a lista anterior deste desafio
+    const antigoId = await obterCheckinMsgId(destino, desafio.id);
+    if (antigoId) {
+        const keyAntiga = { remoteJid: destino, fromMe: true, id: antigoId };
+        if (FIXAR_LISTA_CHECKIN) {
+            try { await sock.sendMessage(destino, { pin: keyAntiga, type: 2 }); }
+            catch (e) { console.error('[acorrentados] erro ao desafixar lista de check-in:', e.message); }
+        }
+        try { await sock.sendMessage(destino, { delete: keyAntiga }); }
+        catch (e) { console.error('[acorrentados] erro ao apagar lista de check-in:', e.message); }
+    }
+
+    // 2) envia a nova
+    const enviada = await sock.sendMessage(destino, { text: lista.texto, mentions: lista.mentions });
+    if (!enviada?.key?.id) return;
+    await salvarCheckinMsgId(destino, desafio.id, enviada.key.id);
+
+    // 3) fixa (opcional)
+    if (FIXAR_LISTA_CHECKIN) {
+        try { await sock.sendMessage(destino, { pin: enviada.key, type: 1, time: DURACAO_FIXO }); }
+        catch (e) { console.error(`[acorrentados] não consegui fixar a lista de check-in em ${destino} (o bot é admin?):`, e.message); }
+    }
+}
+
+// usa a mesma fila por destino do status, então nada se atropela
+export function atualizarListaCheckin(sock, grupoDados) {
+    return naFila(GRUPO_CHECKIN, () => enviarListaCheckin(sock, grupoDados, GRUPO_CHECKIN));
 }

@@ -14,6 +14,9 @@ const TABELAS = [
     'damas_acorrentados_desafios',
     'damas_acorrentados_cumpridos',
     'damas_acorrentados_status_msgs',
+    'damas_acorrentados_checkins',
+    'damas_acorrentados_checkin_msgs',
+    'damas_acorrentados_config',
 ];
 
 async function tabelasExistentes() {
@@ -33,7 +36,7 @@ async function temDados(existentes) {
     return false;
 }
 
-// desafixa e apaga as mensagens fixadas (lista e status) antes de zerar o banco
+// desafixa e apaga as mensagens fixadas (lista, status e lista do dia) antes de zerar o banco
 async function apagarMensagensFixadas(sock, existentes) {
     const alvos = [];
     try {
@@ -43,6 +46,10 @@ async function apagarMensagensFixadas(sock, existentes) {
         }
         if (existentes.includes('damas_acorrentados_status_msgs')) {
             const r = await pool.query(`SELECT destino, msg_id FROM damas_acorrentados_status_msgs`);
+            alvos.push(...r.rows);
+        }
+        if (existentes.includes('damas_acorrentados_checkin_msgs')) {
+            const r = await pool.query(`SELECT destino, msg_id FROM damas_acorrentados_checkin_msgs`);
             alvos.push(...r.rows);
         }
     } catch (e) {

@@ -1,5 +1,6 @@
 // bot/codigos/handlers/command/brincadeiraacorrentados/regras.js
 // #acorrentados | #ac -> regras | #acomandos | #acc -> comandos | #ficha -> ficha de inscrição pronta para copiar
+// (#acorrentados COM foto/vídeo não mostra regras: vira check-in do dia, tratado no index.js)
 
 import { CONFIG } from './config.js';
 
@@ -64,13 +65,16 @@ Os dois ficam acorrentados por *${CONFIG.DIAS_ACORRENTADOS} dias* vivendo altas 
 
 🎯 *5. DESAFIOS*
 
-Durante a brincadeira, o ADM posta desafios. Cada pessoa da dupla envia uma foto ou vídeo com texto e termina com *#c*.
+Durante a brincadeira, o ADM posta desafios. Ao longo do dia, mostre o andamento enviando *foto ou vídeo + texto + #acorrentados* (check-in). Para *cumprir* o desafio, envie a postagem final com *foto ou vídeo + texto + #c*.
+
+⚠️ O check-in *não* conta como desafio cumprido. Só o *#c* conta!
 
 📌 *RESUMINDO*
 
 📸 Para se inscrever: foto + ficha + #entrar
 ⛓️ Para pedir alguém: pedido + @pessoa + #pedido
 💖 Para aceitar: #aceito
+📌 Para mostrar o andamento do dia: foto/vídeo + texto + #acorrentados
 🎯 Para cumprir o desafio: foto/vídeo + texto + #c
 📋 Para ver a lista: #inscritos
 📝 Para pegar a ficha: #ficha`;
@@ -87,10 +91,11 @@ export function textoComandos() {
 📸 *#entrar* (ou *#ne*) — se inscrever (foto/vídeo + ficha + #entrar | mín. ${CONFIG.DC_MINIMO} DCs)
 ⛓️ *#pedido* (ou *#np*) — pedir para ficar acorrentado(a) (foto/vídeo + texto + @pessoa)
 💖 *#aceito* (ou *#na*) — aceitar um pedido
+📌 *#acorrentados* — check-in do dia (foto/vídeo + texto). Não conta como desafio cumprido
 🎯 *#c* (ou *#cumpri*) — cumprir o desafio (foto/vídeo + texto)
 
 📋 *#inscritos* (ou *#ni*) — lista dos participantes e das duplas
-ℹ️ *#acorrentados* (ou *#ac*) — regras | *#acomandos* (ou *#acc*) — esta lista
+ℹ️ *#ac* — regras | *#acomandos* (ou *#acc*) — esta lista
 
 📌 Marque apenas 1 pessoa por pedido. A corrente dura ${CONFIG.DIAS_ACORRENTADOS} dias.`;
 }

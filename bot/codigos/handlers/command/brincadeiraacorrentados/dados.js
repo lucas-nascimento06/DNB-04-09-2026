@@ -1,10 +1,11 @@
 // bot/codigos/handlers/command/brincadeiraacorrentados/dados.js
 // Banco de dados (PostgreSQL / Neon) da Brincadeira dos Acorrentados:
-// participantes, pedidos, duplas acorrentadas (com prazo) e lista fixada.
+// participantes, pedidos, duplas acorrentadas (com prazo), lista fixada
+// e configuração das inscrições (abertas/fechadas).
 
 import pool from '../../../../../db.js';
 import { flushDC } from '../../../features/dcTracker.js';
-import { CONFIG } from './config.js';
+import { CONFIG, GRUPO_PRINCIPAL } from './config.js';
 
 // ===================== TABELAS =====================
 let promessaTabelas = null;
@@ -75,6 +76,15 @@ async function criarTabelas() {
             atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
     `);
+
+    // configuração por grupo (inscrições abertas ou fechadas)
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS damas_acorrentados_config (
+            grupo              TEXT        PRIMARY KEY,
+            inscricoes_abertas BOOLEAN     NOT NULL DEFAULT TRUE,
+            atualizado_em      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
 }
 
 // ===================== TIMEOUT =====================
@@ -127,6 +137,74 @@ export async function baixarFotoBase64(message) {
     } catch (e) {
         console.error('[acorrentados] erro ao baixar foto:', e.message);
         return null;
+    }
+}
+
+// ===================== INSCRIÇÕES (ABERTAS / FECHADAS) =====================
+// Sem registro, as inscrições contam como ABERTAS. O grupo padrão é o GRUPO_PRINCIPAL.
+
+// Abre (true) ou fecha (false) as inscrições. Retorna o valor definido.
+export async function definirInscricoes(abertas, grupo = GRUPO_PRINCIPAL) {
+    await garantirTabelas();
+    await pool.query(
+        `INSERT INTO damas_acorrentados_config (grupo, inscricoes_abertas)
+         VALUES ($1, $2)
+         ON CONFLICT (grupo) DO UPDATE SET
+            inscricoes_abertas = EXCLUDED.inscricoes_abertas,
+            atualizado_em      = NOW()`,
+        [grupo, Boolean(abertas)]
+    );
+    return Boolean(abertas);
+}
+
+// true se as inscrições estão abertas
+export async function inscricoesAbertas(grupo = GRUPO_PRINCIPAL) {
+    await garantirTabelas();
+    const r = await pool.query(
+        `SELECT inscricoes_abertas FROM damas_acorrentados_config WHERE grupo = $1`,
+        [grupo]
+    );
+    if (r.rowCount === 0) return true; // padrão: abertas
+    return r.rows[0].inscricoes_abertas;
+}
+
+// Remove quem está inscrito mas NÃO está numa dupla ativa (e os pedidos pendentes dessas pessoas).
+// Retorna a lista de removidos: [{ userId, jid, nome }]
+export async function removerInscritosSemDupla(grupo = GRUPO_PRINCIPAL) {
+    await garantirTabelas();
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+        await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [grupo]);
+
+        const removidos = await client.query(
+            `DELETE FROM damas_acorrentados_participantes p
+             WHERE p.grupo = $1
+               AND NOT EXISTS (
+                   SELECT 1 FROM damas_acorrentados_duplas d
+                   WHERE d.grupo = p.grupo AND d.ativa
+                     AND (d.user_a = p.user_id OR d.user_b = p.user_id)
+               )
+             RETURNING p.user_id, p.jid, p.nome`,
+            [grupo]
+        );
+
+        const ids = removidos.rows.map((r) => r.user_id);
+        if (ids.length > 0) {
+            await client.query(
+                `DELETE FROM damas_acorrentados_pedidos
+                 WHERE grupo = $1 AND (user_de = ANY($2::text[]) OR user_para = ANY($2::text[]))`,
+                [grupo, ids]
+            );
+        }
+
+        await client.query('COMMIT');
+        return removidos.rows.map((r) => ({ userId: r.user_id, jid: r.jid, nome: r.nome }));
+    } catch (e) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw e;
+    } finally {
+        client.release();
     }
 }
 
