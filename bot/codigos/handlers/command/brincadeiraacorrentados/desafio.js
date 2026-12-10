@@ -562,9 +562,9 @@ export async function tratarCheckin(sock, message, from, jid, userId, img, texto
         await reply(
             `📥 ${tagEu}, check-in registrado! (Postagem ${postagem})\n` +
             `${SEPARADOR_CHECKIN}\n` +
-            `📸 No final do dia, juntem todas as fotos e montem uma colagem ou façam um vídeo com os melhores momentos do desafio.\n` +
+            `📸 No final do dia, junte todas as fotos e monte uma colagem ou faça um vídeo com os melhores momentos do desafio.\n` +
             `${SEPARADOR_CHECKIN}\n` +
-            `🕕 A partir das 18h, faça a postagem marcando seu parceiro(a) com o @ e coloquem o comando #c no final.\n` +
+            `🕕 A partir das 18h, faça a postagem marcando seu parceiro(a) com o @ e coloque o comando #c no final.\n` +
             `${SEPARADOR_CHECKIN}\n` +
             `✅ Assim, o desafio do dia será cumprido e registrado na sala de check-in dos ACORRENTADOS! ⛓️❤️`,
             [jidEu].filter(Boolean)
