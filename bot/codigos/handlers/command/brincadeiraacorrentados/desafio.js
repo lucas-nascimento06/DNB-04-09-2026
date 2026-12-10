@@ -456,7 +456,7 @@ export async function tratarDesafio(sock, message, from, jid, userId, img, texto
         `Cada integrante da dupla deverá enviar fotos ou vídeos acompanhados de um pequeno texto, mostrando como está sendo a aventura de vocês acorrentados no local determinado pelo desafio.\n\n` +
         `🚨 *ATENÇÃO:* Fotos ou vídeos são obrigatórios! Não serão aceitas participações somente com textos.\n\n` +
         `🔖 *NAS POSTAGENS DURANTE O DIA:*\n` +
-        `Todas as publicações feitas ao longo do desafio deverão terminar com o comando \`#acorrentados\`.\n\n` +
+        `Todas as publicações feitas ao longo do dia deverão terminar com o comando \`#acorrentados\`.\n\n` +
         `🕕 *ÀS 18H – POSTAGEM FINAL:*\n` +
         `A partir das 18h, cada um da dupla deverá reunir os melhores momentos da aventura em uma colagem de fotos ou em um vídeo, mostrando como foi a experiência de vocês.\n\n` +
         `✅ *CONFIRMAÇÃO DO DESAFIO:*\n` +
