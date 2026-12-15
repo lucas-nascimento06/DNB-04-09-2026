@@ -40,7 +40,7 @@ export async function autoScanGroups(sock) {
             }
         }
         
-        console.log('\n✅ ========= VARREDURA COMPLETA =========');
+        console.log('\n✅ ======== VARREDURA COMPLETA =========');
         console.log(`🚨 Total removido: ${totalRemovidos} usuário(s) da blacklist`);
         console.log('==========================================\n');
         
