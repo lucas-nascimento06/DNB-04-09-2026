@@ -9,10 +9,11 @@
 //   #tirar | #sortear             cada pessoa faz o seu sorteio (só depois da data do banco)
 //   #amigo                        reenvia no PV quem você tirou
 //   #pnatal | #pano               presente enviado ao amigo (foto/vídeo + texto + comando) -> vai para o check-in
+//   #cnatal                       mensagem de Natal do dia da dinâmica (foto/vídeo + texto) -> vai para o check-in
 //   #desistir                     sai da lista (antes do sorteio)
 //   #amigosecreto | #asr          regras
 //   #ascomandos | #asc            comandos
-//   ADM: #aslista, #aspresentes, #asdata <natal|ano> dd/mm/aaaa hh:mm, #asreset <natal|ano> confirmar
+//   ADM: #aslista, #aspresentes, #asmensagens, #anatal, #asdata <natal|ano> dd/mm/aaaa hh:mm, #asreset <natal|ano> confirmar
 
 import { CONFIG, EVENTOS, GRUPOS_PERMITIDOS } from './config.js';
 import {
@@ -25,6 +26,8 @@ import { enviarFicha, mostrarListaAtualizada } from './listas.js';
 import { tratarSorteio, tratarData } from './sorteio.js';
 import { tratarAmigo } from './revelar.js';
 import { tratarPresente, tratarListaPresentes } from './presentes.js';
+import { tratarMensagemNatal, tratarListaMensagens } from './mensagemNatal.js';
+import { tratarAvisoNatal } from './avisoNatal.js';
 import { mostrarRegras, mostrarComandos } from './regras.js';
 import { tratarLimpeza } from './limpeza.js';
 
@@ -48,21 +51,24 @@ export async function tratarAmigoSecreto(sock, message, from, jid, userId, conte
     const presente = lerComandoPresente(texto);
 
     const ehInsc = tem('insc', 'inscrever');
-    const ehFicha = !ehInsc && ficha.ok;       // foto com a ficha preenchida é inscrição, não pedido de ficha
-    const ehPresente = !ehInsc && presente.ok; // foto/vídeo do presente + #pnatal
+    const ehFicha = !ehInsc && ficha.ok;         // foto com a ficha preenchida é inscrição, não pedido de ficha
+    const ehPresente = !ehInsc && presente.ok;   // foto/vídeo do presente + #pnatal
+    const ehMsgNatal = !ehInsc && tem('cnatal'); // foto/vídeo + texto da mensagem de Natal (dia da dinâmica)
+    const ehAvisoNatal = tem('anatal');          // ADM: aviso da dinâmica marcando os inscritos
     const ehAmigo = tem('amigo');
     const ehDesistir = tem('desistir');
     const ehRegras = tem('amigosecreto', 'asr');
     const ehComandos = tem('ascomandos', 'asc');
     const ehLista = tem('aslista');
     const ehListaPresentes = tem('aspresentes');
+    const ehListaMensagens = tem('asmensagens');
     const ehSorteio = tem('tirar', 'sortear', 'sortearnatal', 'sortearano', 'sortearanonovo', 'tirarnatal', 'tirarano', 'sn', 'sa');
     const ehData = tem('asdata');
     const ehReset = tem('asreset');
 
     const ehComando =
-        ehInsc || ehFicha || ehPresente || ehAmigo || ehDesistir || ehRegras || ehComandos ||
-        ehLista || ehListaPresentes || ehSorteio || ehData || ehReset;
+        ehInsc || ehFicha || ehPresente || ehMsgNatal || ehAvisoNatal || ehAmigo || ehDesistir || ehRegras || ehComandos ||
+        ehLista || ehListaPresentes || ehListaMensagens || ehSorteio || ehData || ehReset;
     if (!ehComando) return false;
 
     if (CONFIG.SOMENTE_GRUPOS_PERMITIDOS && !GRUPOS_PERMITIDOS.includes(from)) return false;
@@ -87,6 +93,16 @@ export async function tratarAmigoSecreto(sock, message, from, jid, userId, conte
 
         if (ehPresente) {
             await tratarPresente(sock, message, from, jid, userId, img, texto, ctx, presente.chave);
+            return true;
+        }
+
+        if (ehMsgNatal) {
+            await tratarMensagemNatal(sock, message, from, jid, userId, img, texto, ctx);
+            return true;
+        }
+
+        if (ehAvisoNatal) {
+            await tratarAvisoNatal(sock, message, from, jid, userId, ownerNumbers);
             return true;
         }
 
@@ -118,6 +134,10 @@ export async function tratarAmigoSecreto(sock, message, from, jid, userId, conte
         if (ehReset) { await tratarLimpeza(sock, message, from, jid, userId, texto, ownerNumbers); return true; }
         if (ehListaPresentes) {
             await tratarListaPresentes(sock, message, from, jid, userId, texto, ownerNumbers);
+            return true;
+        }
+        if (ehListaMensagens) {
+            await tratarListaMensagens(sock, message, from, jid, userId, texto, ownerNumbers);
             return true;
         }
 

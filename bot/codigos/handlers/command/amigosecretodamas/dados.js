@@ -5,7 +5,7 @@
 import pool from '../../../../../db.js';
 import { flushDC } from '../../../features/dcTracker.js';
 import { CONFIG, EVENTOS } from './config.js';
-import { embaralhar } from './utils.js';
+import { EVENTOS_CASAIS, CASAIS_FIXOS, montarSorteio } from './casais.js';
 
 // ===================== TABELAS =====================
 let promessaTabelas = null;
@@ -97,6 +97,32 @@ async function criarTabelas() {
             PRIMARY KEY (destino, evento)
         )
     `);
+
+    // casais fixos: "user_id tira alvo_user_id" (só vale se os dois estiverem inscritos)
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS damas_amigosecreto_casais (
+            evento        TEXT NOT NULL,
+            user_id       TEXT NOT NULL,
+            alvo_user_id  TEXT NOT NULL,
+            nome          TEXT,
+            nome_alvo     TEXT,
+            PRIMARY KEY (evento, user_id)
+        )
+    `);
+    for (const evento of EVENTOS_CASAIS) {
+        await pool.query(
+            `INSERT INTO damas_amigosecreto_casais (evento, user_id, alvo_user_id, nome, nome_alvo)
+             SELECT $1, u, t, n, na FROM unnest($2::text[], $3::text[], $4::text[], $5::text[]) AS x(u, t, n, na)
+             ON CONFLICT (evento, user_id) DO NOTHING`,
+            [
+                evento,
+                CASAIS_FIXOS.map((c) => c[1]),
+                CASAIS_FIXOS.map((c) => c[3]),
+                CASAIS_FIXOS.map((c) => c[0]),
+                CASAIS_FIXOS.map((c) => c[2]),
+            ]
+        );
+    }
 }
 
 // ===================== TIMEOUT =====================
@@ -235,8 +261,9 @@ export async function jaSorteado(grupo, evento) {
     return r.rowCount > 0;
 }
 
-// Sorteia em CÍCULO: embaralha todo mundo e cada um tira o próximo da fila (o último tira o primeiro).
-// Assim ninguém tira a si mesmo e ninguém fica de fora. Transação com trava por grupo+evento.
+// Sorteia respeitando os casais fixos (tabela damas_amigosecreto_casais): quem tem regra e o alvo
+// está inscrito tira o alvo; o resto entra em círculo aleatório. Ninguém tira a si mesmo.
+// Transação com trava por grupo+evento.
 // Retorna { ok: true, total } ou { ok: false, motivo: 'ja' | 'poucos' }
 export async function realizarSorteio(grupo, evento) {
     const client = await pool.connect();
@@ -263,9 +290,13 @@ export async function realizarSorteio(grupo, evento) {
             return { ok: false, motivo: 'poucos' };
         }
 
-        const ordem = embaralhar(ids);
-        const quem = ordem;
-        const tirou = ordem.map((_, i) => ordem[(i + 1) % ordem.length]);
+        const regras = await client.query(
+            `SELECT user_id, alvo_user_id FROM damas_amigosecreto_casais WHERE evento = $1`,
+            [evento]
+        );
+        const pares = montarSorteio(ids, regras.rows);
+        const quem = pares.map((p) => p[0]);
+        const tirou = pares.map((p) => p[1]);
 
         await client.query(
             `INSERT INTO damas_amigosecreto_sorteio (grupo, evento, user_id, tirou_user_id)
@@ -444,7 +475,7 @@ export async function listasFixadasDoEvento(evento) {
     return r.rows;
 }
 
-// zera SÓ um amigo secreto (o outro não é mexido). Não toca nos DCs.
+// zera SÓ um amigo secreto (o outro não é mexido). Não toca nos DCs nem nos CASAIS.
 // As DATAS (sorteio, fim das inscrições e troca) são mantidas: mude com #asdata quando quiser.
 export async function limparEvento(evento) {
     await pool.query(`DELETE FROM damas_amigosecreto_sorteio WHERE evento = $1`, [evento]);

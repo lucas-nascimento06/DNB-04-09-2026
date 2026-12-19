@@ -21,7 +21,7 @@ export const CONFIG = {
     // DEBUG: true = mostra no console o que o antiflood está pensando (contagem de figurinhas,
     // infrações ignoradas porque a pessoa é admin/dono, mensagens suas "fromMe", etc.).
     // Depois de testar, troque para false.
-    debug: true,
+    debug: false,
 
     // Números que nunca são punidos (só dígitos, com DDI).
     // Admins do grupo e os OWNER_NUMBERS (passados pelo messageHandler) já são ignorados.
@@ -146,16 +146,11 @@ export const CONFIG = {
         // brincadeirachaoucafe/bcc = poster + regras (ADM marca todos e fixa)
         // icc/iniciabrincadeiracc = ADM inicia a brincadeira | ebcc/encerrabrincadeiracc = ADM encerra
         'chaoucafe cc cha cafe ajudachaoucafe brincadeirachaoucafe bcc icc iniciabrincadeiracc ebcc encerrabrincadeiracc ' +
-        // Amigo Secreto Damas da Night (amigosecretodamas)
-        // las/lasnatal/lasano/lnatal/lano/ln/lan (+ "l" e "las" com espaço: #l natal, #las natal) = qualquer pessoa recebe a ficha de inscrição
-        // insc/inscrever = inscrição (foto + ficha preenchida) | tirar/sortear = cada pessoa faz o seu sorteio (só na data)
-        // amigo = reenvia no PV quem a pessoa tirou | desistir = sai da lista antes do sorteio
-        // amigosecreto/asr = regras | ascomandos/asc = comandos
-        // pnatal/pano = envio do presente (foto ou vídeo + texto, com o comando no final) | presente = comando de presente
-        // ADM: aslista = reenvia e fixa a lista | asdata = define a data do sorteio | asreset = zera um evento
-        // ADM: aspresentes = lista de presentes
+        // cnatal = mensagem de Natal no dia da dinâmica (foto/vídeo + texto) | anatal = ADM, aviso da dinâmica
+        // asmensagens = ADM, lista das mensagens de Natal
         'insc inscrever amigo desistir las lasnatal lasano lnatal lano ln lan listaamigosecreto aslista asdata ' +
         'tirar sortear asreset amigosecreto asr ascomandos asc pnatal pano presente aspresentes ' +
+        'cnatal anatal asmensagens ' +
         'sn sa sortearnatal sortearano sortearanonovo tirarnatal tirarano ' +
         // Desafio do Namoro (ndesafio/nd = ADM, cumpri/cumprir/c = casais, ndstatus/nds = ADM, vd = ADM, dlista/dl = ADM)
         // bnz = ADM, limpa e zera toda a brincadeira do namoro

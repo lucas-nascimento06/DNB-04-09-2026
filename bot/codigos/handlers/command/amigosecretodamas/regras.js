@@ -20,17 +20,47 @@ async function blocoEventos() {
             (e) =>
                 `${e.emoji} *${e.nome}*\n` +
                 `   📅 Inscrições até: ${formatarData(e.inscricaoAte)}\n` +
-                `   🎅 Troca dos presentes: ${formatarData(e.dataTroca)}`
+                `   🎅 Dinâmica e troca dos presentes: ${formatarData(e.dataTroca)}`
         )
         .join('\n\n');
 }
 
+const PROGRAMACAO =
+`📅 *PROGRAMAÇÃO*
+
+🎄 *DIA 19* – INSCRIÇÕES E SORTEIO
+- Abertura das inscrições.
+- Explicação de como funcionará a brincadeira.
+
+🎁 *SORTEIO*
+- Realização do sorteio do amigo secreto.
+- Reforço das explicações e orientações sobre a dinâmica.
+
+💌 *DIAS 20 E 21* – MENSAGENS ANÔNIMAS
+- Momento de enviar mensagens anônimas para o amigo secreto.
+
+🎅 *DIA 22 – GRANDE DINÂMICA NO GRUPO*
+- Os participantes tentarão descobrir quem é seu amigo secreto por meio das pistas recebidas.
+- Teremos o momento da revelação dos amigos secretos.
+- E finalmente a entrega dos presentes!
+
+❤️ *NOSSO PRESENTE SERÁ DIFERENTE!*
+Nosso presente será preparado com carinho e criatividade: poderá ser um vídeo, uma colagem de fotos, uma mensagem especial ou uma homenagem cheia de afeto.
+
+A ideia é oferecer algo que acolha, emocione, faça sorrir e demonstre o quanto cada pessoa é especial.
+
+*Porque o Natal também é isso:* tornar o nosso grupo mais humano, fortalecer os laços de amizade e lembrar que muitas vezes o presente mais bonito é fazer alguém se sentir querido, lembrado e acolhido. 🥰❤️`;
+
 export async function textoRegras() {
     return `${CABECALHO}
 
-🎁 *AMIGO SECRETO DAMAS DA NIGHT* 🎁
+🎅🎄❤️ *AMIGO SECRETO DAMAS DA NIGHT* 🎅🎄❤️
 
 ${await blocoEventos()}
+
+${PROGRAMACAO}
+
+━━━━━━━━━━━━━━━━━━
 
 📸 *1. COMO SE INSCREVER*
 
@@ -51,7 +81,11 @@ O bot manda no seu *PV* a foto, o nome e o @ de quem você tirou. Para rever dep
 
 🎁 *5. ENVIANDO O PRESENTE*
 
-Envie uma *foto ou vídeo* do presente, *marque com @ somente quem você tirou*, escreva uma mensagem e, no final, coloque *#pnatal* (no Ano Novo, *#pano*). Sem isso o bot não registra. O presente vai para a sala de *check-in*, onde fica fixada a lista de quem já enviou e de quem ainda está pendente.
+Prepare seu presente com carinho: pode ser um vídeo, uma colagem de fotos ou uma mensagem especial. Envie a *foto ou vídeo*, *marque com @ somente quem você tirou*, escreva uma mensagem e, no final, coloque *#pnatal* (no Ano Novo, *#pano*). Sem isso o bot não registra. O presente vai para a sala de *check-in*, onde fica fixada a lista de quem já enviou e de quem ainda está pendente.
+
+🎄 *6. MENSAGEM DE NATAL (DIA DA DINÂMICA)*
+
+No dia da dinâmica, entregue sua mensagem de Natal: envie uma *foto ou vídeo* com o *texto* na descrição e coloque *#cnatal*. Só texto, só foto ou só vídeo *não é aceito*. A mensagem fica registrada na sala de *check-in*.
 
 📌 *RESUMINDO*
 
@@ -59,6 +93,7 @@ Envie uma *foto ou vídeo* do presente, *marque com @ somente quem você tirou*,
 🎲 Para tirar seu amigo: #tirar (na data do sorteio)
 🤫 Para rever quem você tirou: #amigo
 🎁 Para enviar o presente: foto/vídeo + @amigo + mensagem + #pnatal
+🎄 Para entregar a mensagem de Natal: foto/vídeo + texto + #cnatal
 👋 Para sair (antes do sorteio): #desistir`;
 }
 
@@ -73,13 +108,16 @@ export function textoComandos() {
 🎲 *#tirar* (ou *#sortear*) — descobrir quem você tirou (só na data do sorteio)
 🤫 *#amigo* — rever no PV quem você tirou
 🎁 *#pnatal* — foto/vídeo + @amigo + mensagem, com o comando no final
+🎄 *#cnatal* — no dia 22: foto/vídeo + texto com a sua mensagem de Natal (só texto, só foto ou só vídeo não vale)
 👋 *#desistir* — sair da lista (só antes do sorteio)
 ℹ️ *#amigosecreto* (ou *#asr*) — regras | *#ascomandos* (ou *#asc*) — esta lista
 
 👑 *Só ADM:*
 📋 *#aslista natal* — reenvia, fixa e atualiza a lista de inscritos
 🎁 *#aspresentes natal* — reenvia e fixa a lista de presentes no check-in
-📅 *#asdata natal 20/12/2026 20:00* — define a data do sorteio
+🎄 *#asmensagens natal* — reenvia e fixa a lista das mensagens de Natal no check-in
+📢 *#anatal* — aviso da dinâmica do dia 22 marcando todos os inscritos
+📅 *#asdata natal 19/12/2026 21:00* — define a data do sorteio
 🧹 *#asreset natal confirmar* — zera um amigo secreto
 
 📌 Para o Ano Novo, use *ano* no lugar de *natal*. Exemplo: _#lasano_ | _#tirar ano_ | _#pano_`;

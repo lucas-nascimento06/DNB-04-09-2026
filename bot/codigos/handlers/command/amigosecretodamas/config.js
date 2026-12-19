@@ -2,12 +2,12 @@
 // Configurações do Amigo Secreto Damas da Night (Natal e Ano Novo)
 
 // grupo onde as inscrições e o sorteio acontecem (troque se for outro grupo)
-export const GRUPO_PRINCIPAL = '120363432339775489@g.us';
+export const GRUPO_PRINCIPAL = '120363411875169845@g.us';
 
 // grupo de acompanhamento "check-in de natal": recebe a lista de inscritos fixada, os presentes
-// enviados (#pnatal) e a lista de presentes (enviaram / pendentes).
+// enviados (#pnatal), as mensagens de Natal (#cnatal) e as listas (enviaram / pendentes).
 // COLOQUE AQUI O ID DO GRUPO (termina em @g.us). Vazio = não envia nada para lá.
-export const GRUPO_CHECKIN = '120363431190694771@g.us';
+export const GRUPO_CHECKIN = '120363432603558197@g.us';
 
 // grupos onde os comandos funcionam
 export const GRUPOS_PERMITIDOS = [GRUPO_PRINCIPAL];
@@ -25,8 +25,8 @@ export const EVENTOS = {
         nome: 'AMIGO SECRETO DE NATAL',
         emoji: '🎄',
         ativo: true,
-        inscricaoAte: '2026-12-18T23:59:00-03:00', // último momento para se inscrever
-        dataTroca: '2026-12-24T20:00:00-03:00',    // dia da troca/revelação dos presentes
+        inscricaoAte: '2026-12-19T23:59:00-03:00', // último momento para se inscrever
+        dataTroca: '2026-12-22T21:00:00-03:00',    // dia e hora da dinâmica, revelação e entrega dos presentes
     },
     anonovo: {
         chave: 'anonovo',

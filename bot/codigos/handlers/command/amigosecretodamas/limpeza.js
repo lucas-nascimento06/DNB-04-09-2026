@@ -5,6 +5,7 @@
 import { EVENTOS } from './config.js';
 import { ehAdmin, resolverEvento } from './utils.js';
 import { listasFixadasDoEvento, limparEvento } from './dados.js';
+import { listasMensagensDoEvento, limparMensagensDoEvento } from './mensagemNatal.js';
 
 export async function tratarLimpeza(sock, message, from, jid, userId, texto, ownerNumbers) {
     const reply = (t) => sock.sendMessage(from, { text: t }, { quoted: message });
@@ -27,7 +28,10 @@ export async function tratarLimpeza(sock, message, from, jid, userId, texto, own
 
     try {
         // desafixa e apaga as listas antes de zerar o banco
-        const fixadas = await listasFixadasDoEvento(chave);
+        const fixadas = [
+            ...(await listasFixadasDoEvento(chave)),
+            ...(await listasMensagensDoEvento(chave)),
+        ];
         for (const { destino, msg_id } of fixadas) {
             const key = { remoteJid: destino, fromMe: true, id: msg_id };
             try { await sock.sendMessage(destino, { pin: key, type: 2 }); } catch { /* ignora */ }
@@ -35,6 +39,7 @@ export async function tratarLimpeza(sock, message, from, jid, userId, texto, own
         }
 
         await limparEvento(chave);
+        await limparMensagensDoEvento(chave);
 
         console.log(`[amigosecreto] RESET ${chave} por ${userId}`);
         return reply(`🧹 Tudo limpo! O *${ev.nome}* ${ev.emoji} está pronto para começar do zero.`);
