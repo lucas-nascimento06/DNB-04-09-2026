@@ -1,5 +1,5 @@
 // bot/codigos/handlers/command/amigosecretodamas/avisoNatal.js
-// #anatal (ADM) -> aviso da grande dinâmica do dia 22, marcando todos os inscritos do Natal.
+// #anatal (ADM) -> aviso da grande dinâmica, marcando todos os inscritos do Natal.
 
 import { ehAdmin, formatarData } from './utils.js';
 import { listarParticipantes, obterEvento, garantirTabelas } from './dados.js';
@@ -25,14 +25,20 @@ export async function tratarAvisoNatal(sock, message, from, jid, userId, ownerNu
         return `@${p.userId}`;
     });
 
+    // dia e hora vêm da dataTroca do config.js (Fortaleza)
+    const dia = new Date(ev.dataTroca).toLocaleDateString('pt-BR', {
+        day: '2-digit', timeZone: 'America/Fortaleza',
+    });
+    const hora = formatarData(ev.dataTroca).split(' às ')[1];
+
     const texto =
 `🎅🎄❤️ *AMIGO SECRETO DAMAS DA NIGHT* 🎅🎄❤️
 
 🚨 *ATENÇÃO, PARTICIPANTES!* 🚨
 
-📅 *Hoje* é o dia da dinâmica! Todos os participantes devem estar *presentes no grupo* às *${formatarData(ev.dataTroca).split(' às ')[1]} da noite*.
+📅 *Hoje* é o dia da dinâmica! Todos os participantes devem estar *presentes no grupo* às *${hora} da noite*.
 
-🎅 *DIA 22 – GRANDE DINÂMICA NO GRUPO*
+🎅 *DIA ${dia} – GRANDE DINÂMICA NO GRUPO*
 
 • Os participantes tentarão descobrir quem é seu amigo secreto por meio das pistas recebidas.
 • Teremos o momento da revelação dos amigos secretos.

@@ -27,7 +27,7 @@ export const EVENTOS = {
         ativo: true,
         inscricaoAte: '2026-12-20T23:59:00-03:00', // último momento para se inscrever
         sorteioAte: '2026-12-21T23:59:00-03:00',   // último momento para usar #sn / #tirar (null = sem limite)
-        dataTroca: '2026-12-22T21:00:00-03:00',    // dia e hora da dinâmica, revelação e entrega dos presentes
+        dataTroca: '2026-12-23T21:00:00-03:00',    // dia 23 às 21h: dinâmica, revelação e entrega dos presentes
     },
     anonovo: {
         chave: 'anonovo',

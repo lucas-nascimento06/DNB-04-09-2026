@@ -28,18 +28,18 @@ async function blocoEventos() {
 const PROGRAMACAO =
 `📅 *PROGRAMAÇÃO*
 
-🎄 *DIA 20* – INSCRIÇÕES E SORTEIO
-- Abertura das inscrições.
+🎄 *DIA 20* – INSCRIÇÕES
+- Abertura das inscrições, até as 23:59.
 - Explicação de como funcionará a brincadeira.
 
-🎁 *SORTEIO*
-- Realização do sorteio do amigo secreto.
+🎁 *DIA 21* – SORTEIO
+- O sorteio do amigo secreto fica liberado o dia todo: digite *#sn* para descobrir quem você tirou.
 - Reforço das explicações e orientações sobre a dinâmica.
 
-💌 *DIA 21* – MENSAGENS ANÔNIMAS
+💌 *DIA 22* – MENSAGENS ANÔNIMAS
 - Momento de enviar mensagens anônimas para o amigo secreto.
 
-🎅 *DIA 22 – GRANDE DINÂMICA NO GRUPO*
+🎅 *DIA 23 – GRANDE DINÂMICA NO GRUPO, ÀS 21H EXATAMENTE*
 - Os participantes tentarão descobrir quem é seu amigo secreto por meio das pistas recebidas.
 - Teremos o momento da revelação dos amigos secretos.
 - E finalmente a entrega dos presentes!
@@ -73,7 +73,7 @@ A cada inscrição o bot apaga a lista antiga, envia a lista atualizada dos insc
 
 🎲 *3. SORTEIO*
 
-Na data do sorteio, cada pessoa digita *#tirar* (ou *#sortear*). O bot faz um suspense e descobre quem você tirou. Antes da data, ele avisa para aguardar.
+No dia do sorteio (21/12), cada pessoa digita *#tirar* (ou *#sortear*, ou *#sn*). O bot faz um suspense e descobre quem você tirou. Antes da data, ele avisa para aguardar.
 
 🤫 *4. DESCOBRINDO SEU AMIGO*
 
@@ -85,15 +85,15 @@ Prepare seu presente com carinho: pode ser um vídeo, uma colagem de fotos ou um
 
 🎄 *6. MENSAGEM DE NATAL (DIA DA DINÂMICA)*
 
-No dia da dinâmica, entregue sua mensagem de Natal: envie uma *foto ou vídeo* com o *texto* na descrição e coloque *#cnatal*. Só texto, só foto ou só vídeo *não é aceito*. A mensagem fica registrada na sala de *check-in*.
+No dia da dinâmica (23/12), entregue sua mensagem de Natal: envie uma *foto ou vídeo* com o *texto* na descrição, *marque com @ somente quem você tirou* e coloque *#cnatal*. Só texto, só foto ou só vídeo *não é aceito*. A mensagem fica registrada na sala de *check-in*.
 
 📌 *RESUMINDO*
 
 📸 Para se inscrever: #lasnatal → copie a ficha + nome + foto
-🎲 Para tirar seu amigo: #tirar (na data do sorteio)
+🎲 Para tirar seu amigo: #tirar ou #sn (dia 21)
 🤫 Para rever quem você tirou: #amigo
 🎁 Para enviar o presente: foto/vídeo + @amigo + mensagem + #pnatal
-🎄 Para entregar a mensagem de Natal: foto/vídeo + texto + #cnatal
+🎄 Para entregar a mensagem de Natal: foto/vídeo + texto + @amigo + #cnatal
 👋 Para sair (antes do sorteio): #desistir`;
 }
 
@@ -105,10 +105,10 @@ export function textoComandos() {
     return `🎁 *COMANDOS DO AMIGO SECRETO* 🎁
 
 📋 *#lasnatal* (ou *#las natal*, *#lnatal*, *#ln*) — recebe a ficha de inscrição (o *#insc* já vem nela | mín. ${CONFIG.DC_MINIMO} DCs)
-🎲 *#tirar* (ou *#sortear*) — descobrir quem você tirou (só na data do sorteio)
+🎲 *#tirar* (ou *#sortear*, *#sn*) — descobrir quem você tirou (dia 21)
 🤫 *#amigo* — rever no PV quem você tirou
 🎁 *#pnatal* — foto/vídeo + @amigo + mensagem, com o comando no final
-🎄 *#cnatal* — no dia 22: foto/vídeo + texto com a sua mensagem de Natal (só texto, só foto ou só vídeo não vale)
+🎄 *#cnatal* — no dia 23: foto/vídeo + texto + @amigo com a sua mensagem de Natal (só texto, só foto ou só vídeo não vale)
 👋 *#desistir* — sair da lista (só antes do sorteio)
 ℹ️ *#amigosecreto* (ou *#asr*) — regras | *#ascomandos* (ou *#asc*) — esta lista
 
@@ -116,8 +116,8 @@ export function textoComandos() {
 📋 *#aslista natal* — reenvia, fixa e atualiza a lista de inscritos
 🎁 *#aspresentes natal* — reenvia e fixa a lista de presentes no check-in
 🎄 *#asmensagens natal* — reenvia e fixa a lista das mensagens de Natal no check-in
-📢 *#anatal* — aviso da dinâmica do dia 22 marcando todos os inscritos
-📅 *#asdata natal 19/12/2026 21:00* — define a data do sorteio
+📢 *#anatal* — aviso da dinâmica do dia 23 marcando todos os inscritos
+📅 *#asdata natal 21/12/2026 00:00* — define a data em que o sorteio libera
 🧹 *#asreset natal confirmar* — zera um amigo secreto
 
 📌 Para o Ano Novo, use *ano* no lugar de *natal*. Exemplo: _#lasano_ | _#tirar ano_ | _#pano_`;
