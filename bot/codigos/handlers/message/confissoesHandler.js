@@ -53,7 +53,7 @@ const EXPLICACAO_FORMAS =
 5521999999999
 Sua mensagem aqui 🎁
 
-*------------------------------*
+*-----------------------------*
 
 🤫⛄ O bot posta no grupo *sem mostrar o seu nome*!
 
