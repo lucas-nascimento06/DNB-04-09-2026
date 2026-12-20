@@ -1,6 +1,7 @@
 // bot/codigos/handlers/command/amigosecretodamas/sorteio.js
-// #tirar | #sortear [natal|ano] -> ADM ou membro faz o SEU sorteio, só depois da data do banco.
-// #asdata <natal|ano> dd/mm/aaaa hh:mm -> (ADM) define a data do sorteio.
+// #tirar | #sortear [natal|ano] -> ADM ou membro faz o SEU sorteio, só depois da data do banco
+//    e só até o "sorteioAte" do config.js.
+// #asdata <natal|ano> dd/mm/aaaa hh:mm -> (ADM) define a data em que o sorteio libera.
 
 import { CONFIG, EVENTOS } from './config.js';
 import { resolverEvento, ehAdmin, sleep, formatarData, lerDataHora, tag } from './utils.js';
@@ -21,7 +22,7 @@ export async function tratarSorteio(sock, message, from, jid, userId, texto) {
     if (erro) return reply(erro);
     const ev = EVENTOS[chave];
 
-    // ---------- DATA ----------
+    // ---------- DATA DE LIBERAÇÃO ----------
     const data = await obterDataSorteio(chave);
     if (!data) {
         return reply(`⏳ A data do sorteio do *${ev.nome}* ainda não foi definida. Aguarde a data do sorteio! 🎁`);
@@ -30,6 +31,14 @@ export async function tratarSorteio(sock, message, from, jid, userId, texto) {
         return reply(
             `⏳ Calma! O sorteio do *${ev.nome}* só libera em *${formatarData(data)}*.\n` +
             `Aguarde a data do sorteio! 🎁`
+        );
+    }
+
+    // ---------- PRAZO FINAL DO #tirar ----------
+    if (ev.sorteioAte && Date.now() > new Date(ev.sorteioAte).getTime()) {
+        return reply(
+            `⌛ O prazo do *#tirar* do *${ev.nome}* terminou em *${formatarData(ev.sorteioAte)}*.\n` +
+            `Se você já tirou, use *#amigo ${chave === 'anonovo' ? 'ano' : 'natal'}* para rever no PV.`
         );
     }
 
@@ -101,7 +110,7 @@ export async function tratarData(sock, message, from, jid, userId, texto, ownerN
     const data = lerDataHora(texto);
     if (!data) {
         return reply(
-            `📅 Use: *#asdata ${chave === 'anonovo' ? 'ano' : 'natal'} 20/12/2026 20:00*\n(horário de Fortaleza)`
+            `📅 Use: *#asdata ${chave === 'anonovo' ? 'ano' : 'natal'} 21/12/2026 00:00*\n(horário de Fortaleza)`
         );
     }
     if (await jaSorteado(from, chave)) {

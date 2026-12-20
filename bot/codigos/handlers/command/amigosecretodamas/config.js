@@ -17,7 +17,7 @@ export const GRUPOS_PERMITIDOS = [GRUPO_PRINCIPAL];
 export const GRUPOS_LISTA_FIXADA = [GRUPO_PRINCIPAL, GRUPO_CHECKIN].filter(Boolean);
 
 // Os dois amigos secretos. Para desligar um deles: ativo: false.
-// A data do SORTEIO fica no banco (#asdata). Aqui ficam só inscrição e troca.
+// A data em que o sorteio LIBERA fica no banco (#asdata). Aqui ficam inscrição, fim do #tirar e troca.
 // Datas no formato ISO com fuso de Fortaleza (-03:00).
 export const EVENTOS = {
     natal: {
@@ -25,7 +25,8 @@ export const EVENTOS = {
         nome: 'AMIGO SECRETO DE NATAL',
         emoji: '🎄',
         ativo: true,
-        inscricaoAte: '2026-12-20T23:59:00-03:00', // último momento para se inscrever (hoje, 20/12, até 23:59)
+        inscricaoAte: '2026-12-20T23:59:00-03:00', // último momento para se inscrever
+        sorteioAte: '2026-12-21T23:59:00-03:00',   // último momento para usar #sn / #tirar (null = sem limite)
         dataTroca: '2026-12-22T21:00:00-03:00',    // dia e hora da dinâmica, revelação e entrega dos presentes
     },
     anonovo: {
@@ -34,6 +35,7 @@ export const EVENTOS = {
         emoji: '🎆',
         ativo: true,
         inscricaoAte: '2026-12-28T23:59:00-03:00',
+        sorteioAte: null,
         dataTroca: '2026-12-31T22:00:00-03:00',
     },
 };
