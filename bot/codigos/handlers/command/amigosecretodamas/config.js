@@ -25,7 +25,7 @@ export const EVENTOS = {
         nome: 'AMIGO SECRETO DE NATAL',
         emoji: '🎄',
         ativo: true,
-        inscricaoAte: '2026-12-19T23:59:00-03:00', // último momento para se inscrever
+        inscricaoAte: '2026-12-20T23:59:00-03:00', // último momento para se inscrever (hoje, 20/12, até 23:59)
         dataTroca: '2026-12-22T21:00:00-03:00',    // dia e hora da dinâmica, revelação e entrega dos presentes
     },
     anonovo: {

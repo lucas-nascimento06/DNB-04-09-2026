@@ -11,7 +11,7 @@ import { baixarMidia, montarMidia, enviarMidiaComThumb } from '../brincadeiraNam
 import { buscarParticipante, buscarAmigo, jaSorteado, listarParticipantes, obterEvento } from './dados.js';
 
 const CHAVE = 'natal';
-const SO_NO_DIA_DA_DINAMICA = false;    // true = só vale no dia da "dataTroca" do evento (22/12). VOLTE PARA true ANTES DO DIA 22
+const SO_NO_DIA_DA_DINAMICA = true;    // true = só vale no dia da "dataTroca" do evento (22/12). VOLTE PARA true ANTES DO DIA 22
 const EXIGIR_MARCACAO = true;           // true = precisa marcar com @ o amigo secreto (e só ele)
 const LIMITE_LEGENDA = 800;             // máximo de caracteres do texto repassado ao check-in
 const DURACAO_FIXO = 7 * 24 * 60 * 60;  // segundos

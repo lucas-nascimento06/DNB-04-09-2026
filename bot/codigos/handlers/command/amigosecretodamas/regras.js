@@ -28,7 +28,7 @@ async function blocoEventos() {
 const PROGRAMACAO =
 `📅 *PROGRAMAÇÃO*
 
-🎄 *DIA 19* – INSCRIÇÕES E SORTEIO
+🎄 *DIA 20* – INSCRIÇÕES E SORTEIO
 - Abertura das inscrições.
 - Explicação de como funcionará a brincadeira.
 
@@ -36,7 +36,7 @@ const PROGRAMACAO =
 - Realização do sorteio do amigo secreto.
 - Reforço das explicações e orientações sobre a dinâmica.
 
-💌 *DIAS 20 E 21* – MENSAGENS ANÔNIMAS
+💌 *DIA 21* – MENSAGENS ANÔNIMAS
 - Momento de enviar mensagens anônimas para o amigo secreto.
 
 🎅 *DIA 22 – GRANDE DINÂMICA NO GRUPO*
