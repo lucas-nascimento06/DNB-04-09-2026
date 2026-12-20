@@ -55,7 +55,13 @@ export async function enviarAmigoNoPv(sock, message, from, jid, userId, chave, e
 
     const meuJid = eu.jid || jid;
     if (enviado) {
-        return reply(`📩 ${tag(meuJid, userId)}, mandei seu amigo secreto no seu *PV*! 🤫`, [meuJid]);
+        return reply(
+            `🎅🏻🎄 *SEU AMIGO SECRETO FOI SORTEADO!* 🎁✨\n\n` +
+            `${tag(meuJid, userId)}, o Papai Noel já preparou o resultado do seu sorteio! 🤫\n\n` +
+            `📩 Confira seu *PV* para descobrir quem é seu amigo secreto!\n\n` +
+            `🎄 Ho, ho, ho! Não conte o segredo para ninguém!`,
+            [meuJid]
+        );
     }
     return reply(
         `⚠️ ${tag(meuJid, userId)}, não consegui te mandar no PV.\n` +

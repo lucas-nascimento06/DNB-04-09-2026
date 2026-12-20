@@ -1,5 +1,6 @@
 // bot/codigos/handlers/command/amigosecretodamas/mensagemNatal.js
 // #cnatal (membro) -> entrega a mensagem de Natal no dia da dinâmica: FOTO/VÍDEO + TEXTO obrigatórios.
+//    Precisa marcar com @ SOMENTE o amigo secreto (conferido no banco).
 //    Registra, manda para a sala de check-in e atualiza a lista (enviaram / pendentes).
 // #asmensagens [natal] (ADM) -> reenvia e fixa a lista na sala de check-in.
 
@@ -10,7 +11,8 @@ import { baixarMidia, montarMidia, enviarMidiaComThumb } from '../brincadeiraNam
 import { buscarParticipante, buscarAmigo, jaSorteado, listarParticipantes, obterEvento } from './dados.js';
 
 const CHAVE = 'natal';
-const SO_NO_DIA_DA_DINAMICA = true;     // true = só vale no dia da "dataTroca" do evento (22/12)
+const SO_NO_DIA_DA_DINAMICA = false;    // true = só vale no dia da "dataTroca" do evento (22/12). VOLTE PARA true ANTES DO DIA 22
+const EXIGIR_MARCACAO = true;           // true = precisa marcar com @ o amigo secreto (e só ele)
 const LIMITE_LEGENDA = 800;             // máximo de caracteres do texto repassado ao check-in
 const DURACAO_FIXO = 7 * 24 * 60 * 60;  // segundos
 const ESPERA_LISTA_MS = 3000;           // várias mensagens seguidas geram UMA lista só
@@ -18,6 +20,8 @@ const ESPERA_LISTA_MS = 3000;           // várias mensagens seguidas geram UMA 
 const RODAPE =
 `🎁 ━━━━ ♡ ━━━━ 🎁
 _Check-in • Amigo Secreto Damas da Night_`;
+
+const soNumero = (v) => String(v || '').split('@')[0].split(':')[0];
 
 // ===================== TABELAS =====================
 let promessaTabelas = null;
@@ -190,6 +194,25 @@ export async function tratarMensagemNatal(sock, message, from, jid, userId, img,
     const amigo = await buscarAmigo(from, CHAVE, userId);
     if (!amigo) return reply('⚠️ Não encontrei o seu amigo secreto. Avise um ADM.');
 
+    // confere no banco: só pode marcar a pessoa que ela tirou
+    const marcados = ctx?.mentionedJid || [];
+    const idsDoAmigo = new Set([amigo.jid, amigo.jidPv, amigo.userId].filter(Boolean).map(soNumero));
+
+    if (EXIGIR_MARCACAO && !marcados.length) {
+        return reply(
+            `🚫 *MENSAGEM NÃO REGISTRADA!* 🚫\n\n` +
+            `⚠️ Marque com *@* a pessoa que você tirou.\n\n` +
+            `🤫 Não lembra quem é? Digite *#amigo natal* e o bot te manda no PV.`
+        );
+    }
+    if (marcados.length && !marcados.every((j) => idsDoAmigo.has(soNumero(j)))) {
+        return reply(
+            `🚫 *MENSAGEM NÃO REGISTRADA!* 🚫\n\n` +
+            `⚠️ Essa pessoa *não é o seu amigo secreto*. Marque somente quem você tirou.\n\n` +
+            `🤫 Para saber quem é, digite *#amigo natal* e o bot te manda no PV.`
+        );
+    }
+
     const buffer = await baixarMidia(message);
     if (!buffer) return reply('⚠️ Não consegui baixar sua mídia. Envie de novo.');
 
@@ -200,8 +223,10 @@ export async function tratarMensagemNatal(sock, message, from, jid, userId, img,
     const jidAmigo = amigo.jid || amigo.jidPv || null;
 
     await reply(
-        `🎄 ${tag(jidEu, userId)}, sua mensagem de Natal foi registrada` +
-        `${GRUPO_CHECKIN ? ' e enviada para a sala de check-in' : ''}! ✅`,
+        `🎅🏻🎁 *PRESENTE DE NATAL CONFIRMADO!* 🎄✨\n\n` +
+        `🎁 ${tag(jidEu, userId)}, seu presente de Natal foi registrado com sucesso! ❤️\n\n` +
+        `📩 *Sala de Check-in:* ${GRUPO_CHECKIN ? 'Presente enviado e registrado! ✅🎄' : 'Registro confirmado!'}\n\n` +
+        `🎄✨ Que a magia do Natal esteja com você! 🎅🏻`,
         [jidEu].filter(Boolean)
     );
 
@@ -213,7 +238,7 @@ export async function tratarMensagemNatal(sock, message, from, jid, userId, img,
             `🎯 *Para:* ${tag(jidAmigo, amigo.userId)}`;
         legenda += `\n\n📝 ${conteudo.length > LIMITE_LEGENDA ? conteudo.slice(0, LIMITE_LEGENDA) + '…' : conteudo}`;
 
-        const mentions = [...new Set([jidEu, jidAmigo, ...(ctx?.mentionedJid || [])].filter(Boolean))];
+        const mentions = [...new Set([jidEu, jidAmigo, ...marcados].filter(Boolean))];
         try {
             await enviarMidiaComThumb(sock, GRUPO_CHECKIN, montarMidia(img, buffer, legenda, mentions));
         } catch (e) {
