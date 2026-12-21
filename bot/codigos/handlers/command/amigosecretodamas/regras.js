@@ -28,16 +28,17 @@ async function blocoEventos() {
 const PROGRAMACAO =
 `📅 *PROGRAMAÇÃO*
 
-🎄 *DIA 20* – INSCRIÇÕES
-- Abertura das inscrições, até as 23:59.
+🎄 *DIA 20 E 21* – INSCRIÇÕES
+- Inscrições abertas até 21/12 às 19h.
 - Explicação de como funcionará a brincadeira.
 
 🎁 *DIA 21* – SORTEIO
-- O sorteio do amigo secreto fica liberado o dia todo: digite *#sn* para descobrir quem você tirou.
+- A partir das 19h, digite *#sn* para descobrir quem você tirou.
 - Reforço das explicações e orientações sobre a dinâmica.
 
 💌 *DIA 22* – MENSAGENS ANÔNIMAS
-- Momento de enviar mensagens anônimas para o amigo secreto.
+- Momento de enviar mensagens anônimas para o amigo secreto:
+👉 https://www.damasdanight.top/
 
 🎅 *DIA 23 – GRANDE DINÂMICA NO GRUPO, ÀS 21H EXATAMENTE*
 - Os participantes tentarão descobrir quem é seu amigo secreto por meio das pistas recebidas.
@@ -73,7 +74,7 @@ A cada inscrição o bot apaga a lista antiga, envia a lista atualizada dos insc
 
 🎲 *3. SORTEIO*
 
-No dia do sorteio (21/12), cada pessoa digita *#tirar* (ou *#sortear*, ou *#sn*). O bot faz um suspense e descobre quem você tirou. Antes da data, ele avisa para aguardar.
+A partir das 19h do dia 21/12, cada pessoa digita *#tirar* (ou *#sortear*, ou *#sn*). O bot faz um suspense e descobre quem você tirou. Antes do horário, ele avisa para aguardar.
 
 🤫 *4. DESCOBRINDO SEU AMIGO*
 
@@ -90,7 +91,7 @@ No dia da dinâmica (23/12), entregue sua mensagem de Natal: envie uma *foto ou 
 📌 *RESUMINDO*
 
 📸 Para se inscrever: #lasnatal → copie a ficha + nome + foto
-🎲 Para tirar seu amigo: #tirar ou #sn (dia 21)
+🎲 Para tirar seu amigo: #tirar ou #sn (dia 21, a partir das 19h)
 🤫 Para rever quem você tirou: #amigo
 🎁 Para enviar o presente: foto/vídeo + @amigo + mensagem + #pnatal
 🎄 Para entregar a mensagem de Natal: foto/vídeo + texto + @amigo + #cnatal
@@ -105,7 +106,7 @@ export function textoComandos() {
     return `🎁 *COMANDOS DO AMIGO SECRETO* 🎁
 
 📋 *#lasnatal* (ou *#las natal*, *#lnatal*, *#ln*) — recebe a ficha de inscrição (o *#insc* já vem nela | mín. ${CONFIG.DC_MINIMO} DCs)
-🎲 *#tirar* (ou *#sortear*, *#sn*) — descobrir quem você tirou (dia 21)
+🎲 *#tirar* (ou *#sortear*, *#sn*) — descobrir quem você tirou (dia 21, a partir das 19h)
 🤫 *#amigo* — rever no PV quem você tirou
 🎁 *#pnatal* — foto/vídeo + @amigo + mensagem, com o comando no final
 🎄 *#cnatal* — no dia 23: foto/vídeo + texto + @amigo com a sua mensagem de Natal (só texto, só foto ou só vídeo não vale)
@@ -117,7 +118,7 @@ export function textoComandos() {
 🎁 *#aspresentes natal* — reenvia e fixa a lista de presentes no check-in
 🎄 *#asmensagens natal* — reenvia e fixa a lista das mensagens de Natal no check-in
 📢 *#anatal* — aviso da dinâmica do dia 23 marcando todos os inscritos
-📅 *#asdata natal 21/12/2026 00:00* — define a data em que o sorteio libera
+📅 *#asdata natal 21/12/2026 19:00* — define a data em que o sorteio libera
 🧹 *#asreset natal confirmar* — zera um amigo secreto
 
 📌 Para o Ano Novo, use *ano* no lugar de *natal*. Exemplo: _#lasano_ | _#tirar ano_ | _#pano_`;
